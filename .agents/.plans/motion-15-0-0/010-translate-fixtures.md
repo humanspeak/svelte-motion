@@ -4,8 +4,10 @@
 >
 > **Never use `git stash`.** **Port**: `PW_PORT=4410`. Never use or kill port 4198. Never set `PW_REUSE_SERVER`.
 >
-> **Drift check (run first)**: `git diff --stat 96b88888..HEAD -- e2e/reorder/wrap-axis-x.spec.ts e2e/independent-transforms/layout-rotating-3d.spec.ts src/routes/tests/independent-transforms`
+> **Drift check (run first)**: `git diff --stat 782a94da..HEAD -- e2e/reorder/wrap-axis-x.spec.ts e2e/independent-transforms/layout-rotating-3d.spec.ts src/routes/tests/independent-transforms`
 > Expected: no output.
+>
+> **Revision 2026-12-05**: drift baseline moved to `782a94da` (plan 001 merged: Motion 15.0.0 pinned; type-only `VisualElement<any>` change at `motionDomProjection.ts:~37` and `createMotionVisualElement`'s return type, so `motionDomProjection.ts` line numbers shift by +2). The plan-001 tree now has 0 typecheck errors and 7 known unit failures (2 SVG for plan 004, 5 Reorder for plan 007).
 
 ## Status
 
@@ -15,7 +17,7 @@
 - **Depends on**: 001
 - **Wave**: 2
 - **Category**: tests
-- **Planned at**: commit `96b88888`, 2026-12-04
+- **Planned at**: commit `96b88888`, 2026-12-04; re-baselined at `782a94da` on 2026-12-05
 
 ## Why this matters
 

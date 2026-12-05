@@ -4,8 +4,10 @@
 >
 > **Never use `git stash`.** **Port**: `PW_PORT=4407`. Never use or kill port 4198. Never set `PW_REUSE_SERVER`.
 >
-> **Drift check (run first)**: `git diff --stat 96b88888..HEAD -- src/lib/utils/motionDomProjection.ts src/lib/components/Reorder src/lib/utils/drag* src/lib/utils/vanillaDrag.ts src/lib/html/_MotionContainer.svelte e2e/reorder e2e/drag`
+> **Drift check (run first)**: `git diff --stat 782a94da..HEAD -- src/lib/utils/motionDomProjection.ts src/lib/components/Reorder src/lib/utils/drag* src/lib/utils/vanillaDrag.ts src/lib/html/_MotionContainer.svelte e2e/reorder e2e/drag`
 > Expected: only changes from plans merged before this lane was cut (plans 001–006). Compare the excerpts below; on a mismatch, STOP.
+>
+> **Revision 2026-12-05**: drift baseline moved to `782a94da` (plan 001 merged: Motion 15.0.0 pinned; type-only `VisualElement<any>` change at `motionDomProjection.ts:~37` and `createMotionVisualElement`'s return type, so `motionDomProjection.ts` line numbers shift by +2). The plan-001 tree now has 0 typecheck errors and 7 known unit failures (2 SVG for plan 004, 5 Reorder for plan 007).
 
 ## Status
 
@@ -15,7 +17,7 @@
 - **Depends on**: 001
 - **Wave**: 2
 - **Category**: migration / bug
-- **Planned at**: commit `96b88888`, 2026-12-04
+- **Planned at**: commit `96b88888`, 2026-12-04; re-baselined at `782a94da` on 2026-12-05
 
 ## Why this matters
 
