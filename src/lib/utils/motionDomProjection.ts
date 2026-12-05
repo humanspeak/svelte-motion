@@ -34,7 +34,9 @@ import {
     type ScrollBasis
 } from './scrollBasis'
 
-type ProjectionVisualElement = VisualElement & {
+// `any`: VisualElement<T> is invariant in T (BindValue<T>), as upstream types it in create-projection-node.ts:303 @ v15.0.0
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type ProjectionVisualElement = VisualElement<any> & {
     latestValues: ResolvedValues
     projection?: IProjectionNode<HTMLElement>
 }

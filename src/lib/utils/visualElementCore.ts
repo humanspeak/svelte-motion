@@ -804,9 +804,11 @@ export interface CreateMotionVisualElementOptions {
  * Create the single motion-dom VisualElement backing one motion component.
  *
  * There must be exactly ONE VisualElement per DOM element: motion-dom's
- * `visualElementStore` is a `WeakMap<instance, VisualElement>` populated inside
- * `VisualElement.mount()`, so two VisualElements on the same element would
- * overwrite each other and double-render.
+ * `visualElementStore` is its `nodeStore`, a `WeakMap<instance, node>`
+ * populated inside `VisualElement.mount()`. It also holds the plain
+ * `MotionNode`s that `animate()` and the style/SVG effects create, so two
+ * VisualElements on the same element would overwrite each other's entry and
+ * double-render.
  *
  * @param options Creation options; see {@link CreateMotionVisualElementOptions}.
  * @returns A new `HTMLVisualElement` or `SVGVisualElement` (projection allowed).
@@ -819,7 +821,9 @@ export interface CreateMotionVisualElementOptions {
  */
 export const createMotionVisualElement = (
     options: CreateMotionVisualElementOptions
-): VisualElement => {
+    // `any`: VisualElement<T> is invariant in T (BindValue<T>), as upstream types it in create-projection-node.ts:303 @ v15.0.0
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+): VisualElement<any> => {
     registerMotionFeatures()
 
     const {

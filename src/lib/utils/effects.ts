@@ -65,7 +65,8 @@ export interface AnimateEffect<Subject extends object = object> extends Effect<S
  * Pass `test` and `read` to get an {@link AnimateEffect} that can be
  * registered with `animate.addEffect()`.
  *
- * @param addValue Binds one key to the subject's shared `MotionValueState`.
+ * @param addValue Binds one key to the subject's shared `MotionNode` (what
+ * `state()` returns; read a bound value with `getValue(key)`).
  * @param options `test` / `read` to claim subjects for `animate()`, and
  * `step` to choose the frameloop phase writes land in (default `frame.render`;
  * use `frame.preRender` when your own render loop runs in `frame.render`).

@@ -45,7 +45,7 @@ describe('utils/effects - public effect surface', () => {
         const unbind = dialEffect(dial, { angle })
 
         expect(dialEffect.get(dial, 'angle')).toBe(angle)
-        expect(dialEffect.state(dial)?.get('angle')).toBe(angle)
+        expect(dialEffect.state(dial)?.getValue('angle')).toBe(angle)
 
         angle.set(90)
         dialEffect.flush(dial)

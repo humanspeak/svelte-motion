@@ -1,4 +1,4 @@
-import { JSAnimation, NativeAnimationExtended, motionValue, time } from 'motion-dom'
+import { JSAnimation, animateElement, motionValue, styleEffect, time } from 'motion-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 /**
@@ -6,9 +6,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
  *
  * Ported from upstream's `describe("MotionValue.jump")` in
  * `packages/motion-dom/src/value/__tests__/motion-value.test.ts` at `v14.9.1`
- * (e8a4e8088, db88ba821). Our key-change rewind and `set()` controls both go
- * through `jump()`, so a stopped animation must never override the jumped value
- * or complete inside `jump()`.
+ * (e8a4e8088, db88ba821); the WAAPI case follows its `v15.0.0` rewrite, which
+ * drives the animation through `animateElement` and reads the value back with
+ * `styleEffect.get` now that the WAAPI animation class it built is gone. Our
+ * key-change rewind and `set()` controls both go through `jump()`, so a stopped
+ * animation must never override the jumped value or complete inside `jump()`.
  */
 describe('MotionValue.jump', () => {
     afterEach(() => {
@@ -36,23 +38,15 @@ describe('MotionValue.jump', () => {
         Element.prototype.animate = vi.fn().mockImplementation(running)
         // The shared vitest setup stubs `HTMLElement.prototype.animate` with an
         // already-finished animation, which shadows the Element mock for a div
-        vi.spyOn(HTMLElement.prototype, 'animate').mockImplementation(running)
+        const animateSpy = vi.spyOn(HTMLElement.prototype, 'animate').mockImplementation(running)
 
         const element = document.createElement('div')
-        const value = motionValue(0)
         const onChange = vi.fn()
 
-        void value.start(
-            () =>
-                new NativeAnimationExtended({
-                    element,
-                    name: 'opacity',
-                    keyframes: [0, 1],
-                    motionValue: value,
-                    duration: 300,
-                    ease: 'linear'
-                } as unknown as ConstructorParameters<typeof NativeAnimationExtended>[0])
-        )
+        animateElement(element, { opacity: [0, 1] }, { duration: 0.3, ease: 'linear' })
+        const value = styleEffect.get(element, 'opacity')
+        if (!value) throw new Error('animateElement bound no opacity value')
+        expect(animateSpy).toHaveBeenCalled()
 
         expect(value.isAnimating()).toBe(true)
 
@@ -61,7 +55,8 @@ describe('MotionValue.jump', () => {
 
         expect(value.isAnimating()).toBe(false)
         expect(value.get()).toBe(0)
-        expect(onChange).toHaveBeenLastCalledWith(0)
+        // Motion 15 passes change listeners extra arguments; only the value matters
+        expect(onChange.mock.lastCall?.[0]).toBe(0)
         expect(value.getVelocity()).toBe(0)
     })
 
