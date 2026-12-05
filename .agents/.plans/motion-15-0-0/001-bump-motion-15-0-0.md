@@ -10,6 +10,13 @@
 > Expected: no output. If any listed path changed, compare the "Current state" excerpts against the live code. On a mismatch, STOP.
 >
 > **Revision 2026-12-05**: the first run on 15.0.0 found that type error 6 is not a duplicate. It is `src/lib/utils/motionDomProjection.ts:574` (`new HTMLVisualElement(...)` assigned to `ProjectionVisualElement`, declared at `:37` as `VisualElement & {...}`). It is the same `BindValue<HTMLElement>` vs `BindValue<unknown>` mismatch. With the maintainer's agreement, the `ProjectionVisualElement` type declaration is now in scope for a **type-only** fix: type it on `VisualElement<HTMLElement | SVGElement>`, or the narrowest equivalent. No other line of that file may change. The lane already has the pins and lockfile from the first run; keep them.
+>
+> **Revision 2026-12-05 (2)**: under motion-dom 15, `VisualElement<T>` is invariant in `T`: `bind: BindValue<T>` takes `T` as an input, and `sortNodePosition` refers back to the type. So `VisualElement<HTMLElement | SVGElement>` accepts neither concrete class, and it cascades to 18 errors. Upstream uses `VisualElement<any>` at the same boundary (`packages/motion-dom/src/projection/node/create-projection-node.ts:303` @ v15.0.0, `static create(visualElement: VisualElement<any>, …)`). Do the same here:
+> - `createMotionVisualElement`'s return type (and the SVG branch) in `visualElementCore.ts` becomes `VisualElement<any>`.
+> - `type ProjectionVisualElement` (`motionDomProjection.ts:~37`) becomes `VisualElement<any> & {...}`.
+> - Each `any` gets a one-line comment citing that upstream line and the `BindValue` variance, plus a scoped `eslint-disable-next-line @typescript-eslint/no-explicit-any` if trunk flags it.
+>
+> This replaces the `VisualElement<HTMLElement | SVGElement>` instruction in Step 5 and the 'no `any`' STOP condition, for these two declarations only. Everything else is unchanged.
 
 ## Status
 
