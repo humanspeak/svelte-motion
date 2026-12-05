@@ -8,6 +8,8 @@
 >
 > **Drift check (run first)**: `git diff --stat 96b88888..HEAD -- package.json pnpm-lock.yaml src/lib/__tests__/motionExportAllowlist.ts src/lib/utils/jumpStopsAnimation.spec.ts src/lib/utils/effects.ts src/lib/utils/effects.spec.ts src/lib/html/_MotionContainer.transitionOut.spec.ts src/lib/utils/visualElementCore.ts docs/src/routes/docs/custom-effects CONTRIBUTING.md`
 > Expected: no output. If any listed path changed, compare the "Current state" excerpts against the live code. On a mismatch, STOP.
+>
+> **Revision 2026-12-05**: the first run on 15.0.0 found that type error 6 is not a duplicate. It is `src/lib/utils/motionDomProjection.ts:574` (`new HTMLVisualElement(...)` assigned to `ProjectionVisualElement`, declared at `:37` as `VisualElement & {...}`). It is the same `BindValue<HTMLElement>` vs `BindValue<unknown>` mismatch. With the maintainer's agreement, the `ProjectionVisualElement` type declaration is now in scope for a **type-only** fix: type it on `VisualElement<HTMLElement | SVGElement>`, or the narrowest equivalent. No other line of that file may change. The lane already has the pins and lockfile from the first run; keep them.
 
 ## Status
 
@@ -17,7 +19,7 @@
 - **Depends on**: none
 - **Wave**: 1
 - **Category**: migration
-- **Planned at**: commit `96b88888` (`origin/main`, v2.14.1, Motion 14.14.0), 2026-12-04
+- **Planned at**: commit `96b88888` (`origin/main`, v2.14.1, Motion 14.14.0), 2026-12-04; re-stamped at `f7b9ad53` on 2026-12-05 (revision)
 
 ## Why this matters
 
@@ -42,7 +44,7 @@ This plan lands the pin and fixes everything that is purely mechanical: the expo
 3. `src/lib/html/_MotionContainer.transitionOut.spec.ts:365` — "Parameter 'v' implicitly has an 'any' type". Cause: motion-dom 15 `render/store.ts` declares `visualElementStore = nodeStore as WeakMap<any, any>` (it was `WeakMap<any, VisualElement>`), so `getValue('x', 0)` is `any`.
 4. `src/lib/utils/effects.spec.ts:48` — "Property 'get' does not exist on type 'MotionNode<Dial>'".
 5. `src/lib/utils/jumpStopsAnimation.spec.ts:1` — "Module 'motion-dom' has no exported member 'NativeAnimationExtended'".
-6. (the sixth is a duplicate report of 1/2 in the same file; it clears with them)
+6. `src/lib/utils/motionDomProjection.ts:574` — `ProjectionVisualElement | HTMLVisualElement` not assignable to `ProjectionVisualElement` (same `BindValue` mismatch; the type is declared at `:37`). Fix it in Step 5 with a type-only change to that declaration.
 
 `pnpm test:only` → **10 failed / 1811 passed**. This plan fixes 3 of them: the export tripwire (`src/lib/index.spec.ts` "re-exports or deliberately skips every runtime export of motion"), `jumpStopsAnimation.spec.ts`, and `effects.spec.ts` "binds a value to a subject and exposes it through get()".
 
@@ -98,6 +100,7 @@ This plan lands the pin and fixes everything that is purely mechanical: the expo
 - `src/lib/html/_MotionContainer.transitionOut.spec.ts` (type annotation only)
 - `src/lib/utils/visualElementCore.ts` (return type, the one comment)
 - any file `pnpm check` flags as a direct consequence of the return-type change (≤ 5 files)
+- `src/lib/utils/motionDomProjection.ts`: the `type ProjectionVisualElement` declaration (~:37) only, type-only (revision 2026-12-05)
 - `docs/src/routes/docs/custom-effects/+page.svx`
 - `CONTRIBUTING.md` (only if it names a Motion pin version: update it to 15.0.0)
 - `.changeset/motion-15-0-0.md` (create)

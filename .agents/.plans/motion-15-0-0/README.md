@@ -71,7 +71,7 @@ Not in the CHANGELOG but found:
 
 | Plan | Title | Wave | Priority | Effort | Depends on | Touches | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| [001](001-bump-motion-15-0-0.md) | Pin 15.0.0; tripwire, type errors, jump + effects specs, custom-effects docs | 1 | P1 | M | — | `package.json` (pins), lockfile, `motionExportAllowlist.ts`, `jumpStopsAnimation.spec.ts`, `effects.ts`/`.spec.ts`, `_MotionContainer.transitionOut.spec.ts`, `visualElementCore.ts` (return type), custom-effects docs, changeset | TODO |
+| [001](001-bump-motion-15-0-0.md) | Pin 15.0.0; tripwire, type errors, jump + effects specs, custom-effects docs | 1 | P1 | M | — | `package.json` (pins), lockfile, `motionExportAllowlist.ts`, `jumpStopsAnimation.spec.ts`, `effects.ts`/`.spec.ts`, `_MotionContainer.transitionOut.spec.ts`, `visualElementCore.ts` (return type), `motionDomProjection.ts` (`ProjectionVisualElement` type only, rev. 2026-12-05), custom-effects docs, changeset | IN PROGRESS |
 | [002](002-scroll-accelerate-bind.md) | `useScroll` sets `bind: bindAccelerate` | 2 | P1 | S | 001 | `scroll.svelte.ts` + spec | TODO |
 | [003](003-exit-clone-rebind.md) | Rebind writes on exit-clone hand-off; guard non-VisualElement store entries | 2 | P1 | M | 001 | `presence.ts`, `motionDomProjection.ts` (`rehome` + helper only), presence spec | TODO |
 | [004](004-svg-style-channel.md) | SVG style channel, `pathSpacing`, SSR via `buildVisualProps`, docs | 2 | P1 | M–L | 001 | `_MotionContainer.svelte` (style slot, SVG SSR, stale comments), `svg.ts` + spec, `visualElementCore.spec.ts` (SVG block), 3 e2e specs, nested-svg page, svg-animation + vanilla-values docs | TODO |
