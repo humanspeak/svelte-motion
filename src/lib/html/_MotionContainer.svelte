@@ -2288,9 +2288,22 @@
         // takes it over in `didMount()` below, with one update pass (#1411
         // amendment A1, the pass upstream gets from the mounting commit).
         // Only where layout measurement exists at all.
-        adapter.mount(mountTarget, {
-            takeOverLiveLead: untrack(() => hasLayoutFeatures)
-        })
+        //
+        // `untrack`ed as a whole: Motion 15 binds each value by READING it
+        // (`MotionNode.set` → `value.get()`, motion-dom
+        // `src/node/MotionNode.ts:228` @ v15.0.0, added in 89ef737f0),
+        // and `VisualElement.mount()` binds every value. A `useMotionValue`
+        // backs `current` with `$state`, so a tracked mount subscribed this
+        // effect to every bound value (Motion 14's `bindToMotionValue` only
+        // subscribed with `value.on`). Each drag frame then remounted the
+        // element: `projection.unmount()` cleared the drag controls'
+        // "didUpdate" listener, so a Reorder swap's layout shift was never
+        // taken off the drag offset and the item ran to the end of the list.
+        untrack(() =>
+            adapter.mount(mountTarget, {
+                takeOverLiveLead: hasLayoutFeatures
+            })
+        )
         // `MeasureLayout` mounts with the element (see
         // `createMeasureLayoutMountTracker`): run its `componentDidMount`
         // here, with the DOM as first rendered, and record the layout
@@ -2320,7 +2333,9 @@
         if (!visualElement || !element) return
         const node = visualElement
         const mounted = element
-        if (node.current !== mounted) node.mount(mounted)
+        // `untrack`ed: Motion 15's `mount()` reads every bound value (see the
+        // MOUNT effect above), which must not subscribe this effect.
+        if (node.current !== mounted) untrack(() => node.mount(mounted))
         // motion-dom never calls this itself — the consumer does, after mount
         // (upstream use-visual-element.ts:147). It instantiates the enabled
         // features, giving the node its `animationState`.
