@@ -47,7 +47,7 @@ test.describe('AnimatePresence owned child', () => {
         await expect(page.getByTestId('owned-exit-count')).toHaveText('exits completed: 1')
     })
 
-    test('preserves live canvas pixels and focus while exiting', async ({ page }) => {
+    test('preserves live canvas pixels and makes the exiting node inert', async ({ page }) => {
         await gotoOwnedChild(page)
         const input = page.getByTestId('owned-input')
         const canvas = page.getByTestId('owned-canvas')
@@ -63,9 +63,12 @@ test.describe('AnimatePresence owned child', () => {
         await input.press('Escape')
         await page.waitForTimeout(120)
 
-        await expect(input).toBeFocused()
+        // Motion 15: the exiting element is `inert`, so it can't keep focus
+        // (`PopChild.tsx:186-197` @ v15.0.0).
+        await expect(page.getByTestId('owned-child')).toHaveAttribute('inert', '')
+        await expect(input).not.toBeFocused()
         await expect(page.getByTestId('owned-focus-status')).toHaveText(
-            'focus retained during exit'
+            'inert during exit · focus released'
         )
         expect(
             await page
@@ -80,9 +83,6 @@ test.describe('AnimatePresence owned child', () => {
         expect(pixel[3]).toBe(255)
         await expect(page.locator('[data-clone="true"]')).toHaveCount(0)
         await expect(input).toHaveCount(0)
-        await expect(page.getByTestId('owned-focus-status')).toHaveText(
-            'focus released after unmount'
-        )
     })
 
     test('makes legacy focus loss visible when the original is removed', async ({ page }) => {
