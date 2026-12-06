@@ -216,19 +216,39 @@ async function record(page: Page, action: () => Promise<unknown>, ms: number): P
                 pinkUnderGreen: !!hit?.closest('#sib-3')
             }
         }
+        /**
+         * Hit-test what is painted. An exiting real element is `inert` (Motion
+         * 15, `PopChild.tsx:186-197` @ v15.0.0), and `elementFromPoint`
+         * skips inert elements, so take the attribute off for the readings
+         * and put it back in the same task: no paint sees the change. Exit
+         * clones keep theirs; they take no pointer events either way.
+         */
+        const withoutExitInert = <T>(read: () => T): T => {
+            const exiting = Array.from(
+                document.querySelectorAll<HTMLElement>('[inert]:not([data-clone="true"])')
+            )
+            for (const element of exiting) element.removeAttribute('inert')
+            try {
+                return read()
+            } finally {
+                for (const element of exiting) element.setAttribute('inert', '')
+            }
+        }
         const sample = () => {
             if (!w.hitting) return
-            w.hits.push({
-                t: performance.now(),
-                blue: scan(blueX, 'sib-1', false),
-                ...greenEdge(),
-                greenLeft: scanRow(greenY, 'sib-3'),
-                zero: scan(zeroX, 'sib-0', false),
-                ...pinkCentre(),
-                orange: scan(orangeX, 'footer', true),
-                fourth: fourthTop(),
-                scrollTop: scroller?.scrollTop
-            })
+            withoutExitInert(() =>
+                w.hits.push({
+                    t: performance.now(),
+                    blue: scan(blueX, 'sib-1', false),
+                    ...greenEdge(),
+                    greenLeft: scanRow(greenY, 'sib-3'),
+                    zero: scan(zeroX, 'sib-0', false),
+                    ...pinkCentre(),
+                    orange: scan(orangeX, 'footer', true),
+                    fourth: fourthTop(),
+                    scrollTop: scroller?.scrollTop
+                })
+            )
             requestAnimationFrame(sample)
         }
         requestAnimationFrame(sample)

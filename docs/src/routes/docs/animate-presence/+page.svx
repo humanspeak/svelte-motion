@@ -68,7 +68,7 @@ When the condition becomes false:
 
 This approach ensures smooth exit animations even though the original Svelte component has already unmounted.
 
-Exit clones are non-interactive (`inert`) and hidden from the accessibility tree. A subtree containing `canvas`, `iframe`, `video`, or `audio` is removed immediately instead of animating a clone that would lose its live bitmap, browsing context, or playback state.
+Every exiting element is non-interactive (`inert`), as in Motion 15: it can't be focused, clicked or read by assistive tech until it is removed or re-enters. That covers exit clones, which are also hidden from the accessibility tree, and the real element of an owned child (`present` with a `child` snippet) or a `PresenceChild`, which is made `inert` in every mode (`sync`, `wait`, `popLayout`). An element that was already `inert` stays `inert` after it re-enters. A subtree containing `canvas`, `iframe`, `video`, or `audio` is removed immediately instead of animating a clone that would lose its live bitmap, browsing context, or playback state.
 
 Clone exits preserve unitless line-height inheritance instead of freezing every descendant's line height to pixels. Nested text and CSS-generated `::before`/`::after` captions keep their spacing when the exit starts and scale with font-size animations. Fixed line heights remain fixed.
 

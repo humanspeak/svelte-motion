@@ -56,19 +56,22 @@
         if (event.key !== 'Escape') return
         event.preventDefault()
         ownedVisible = false
-        requestAnimationFrame(() => {
-            ownedFocusStatus =
-                document.activeElement === ownedInput
-                    ? 'focus retained during exit'
-                    : 'focus moved before exit'
-        })
+        // The exiting card is `inert` (Motion 15), so the browser moves focus
+        // off the input once it renders the change: read it a frame later.
+        requestAnimationFrame(() =>
+            requestAnimationFrame(() => {
+                const inert = Boolean(ownedInput?.closest('[inert]'))
+                ownedFocusStatus = !inert
+                    ? 'exiting card is not inert'
+                    : document.activeElement === ownedInput
+                      ? 'inert, but focus retained'
+                      : 'inert during exit · focus released'
+            })
+        )
     }
 
     const completeOwnedExit = () => {
         ownedExitCount += 1
-        if (ownedFocusStatus === 'focus retained during exit') {
-            ownedFocusStatus = 'focus released after unmount'
-        }
     }
 
     $effect(() => {
@@ -109,8 +112,9 @@
             <div>
                 <span>Owned path · on remove</span>
                 <p>
-                    AnimatePresence keeps the original mounted, runs its exit through the live
-                    VisualElement, then unmounts it only after the animation completes.
+                    AnimatePresence keeps the original mounted but inert (it can't be focused,
+                    clicked or read by assistive tech, as in Motion 15), runs its exit through the
+                    live VisualElement, then unmounts it only after the animation completes.
                 </p>
             </div>
         </div>
