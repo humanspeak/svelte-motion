@@ -1,3 +1,4 @@
+import { domDrag, domLayout } from '$lib'
 import { PinchGestureFeature } from '$lib/utils/pinchFeature'
 import { describe, expect, it } from 'vitest'
 import { domAnimation } from './domAnimation'
@@ -40,5 +41,23 @@ describe('pinchFeatures', () => {
 
     it('is not part of domMax', () => {
         expect('pinch' in domMax).toBe(false)
+    })
+})
+
+describe('domDrag', () => {
+    it('adds drag to the domAnimation features without layout', () => {
+        expect(domDrag.animations).toBe(domAnimation.animations)
+        expect(domDrag.gestures).toBe(domAnimation.gestures)
+        expect(domDrag.drag).toBe(true)
+        expect('layout' in domDrag).toBe(false)
+    })
+})
+
+describe('domLayout', () => {
+    it('adds layout to the domAnimation features without drag', () => {
+        expect(domLayout.animations).toBe(domAnimation.animations)
+        expect(domLayout.gestures).toBe(domAnimation.gestures)
+        expect(domLayout.layout).toBe(true)
+        expect('drag' in domLayout).toBe(false)
     })
 })

@@ -61,6 +61,14 @@
                 <li>
                     <a
                         class="text-blue-300 hover:underline"
+                        href={resolve('/tests/lazy-motion/dom-drag-layout') + searchParams}
+                    >
+                        LazyMotion — domDrag and domLayout bundles (Motion 15)
+                    </a>
+                </li>
+                <li>
+                    <a
+                        class="text-blue-300 hover:underline"
                         href={resolve('/tests/lazy-motion/async') + searchParams}
                     >
                         LazyMotion — async features
