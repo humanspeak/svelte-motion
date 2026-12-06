@@ -1,6 +1,6 @@
 ---
 title: 'SVG Animation'
-description: 'Bind MotionValues to SVG attributes, draw paths, and commit exact final styles after accelerated animation.'
+description: 'Bind MotionValues to SVG values, draw paths, and commit exact final styles after accelerated animation.'
 ---
 
 <script>
@@ -12,9 +12,9 @@ description: 'Bind MotionValues to SVG attributes, draw paths, and commit exact 
   const seo = getSeoContext()
   if (seo) {
       seo.title = 'SVG Animation | Docs | Svelte Motion'
-      seo.description = 'Drive SVG attributes with MotionValues, animate paths, and commit exact final opacity, transform, and fill after accelerated animations.'
+      seo.description = 'Drive SVG values with MotionValues, animate paths, and commit exact final opacity, transform, and fill after accelerated animations.'
       seo.ogTitle = 'SVG Animation'
-      seo.ogTagline = 'MotionValues bound straight to SVG attributes'
+      seo.ogTagline = 'MotionValues bound straight to SVG values'
       seo.ogFeatures = ['SVG', 'MotionValue', 'Accelerated styles', 'pathLength']
       seo.ogSlug = 'docs-svg-animation'
   }
@@ -22,9 +22,10 @@ description: 'Bind MotionValues to SVG attributes, draw paths, and commit exact 
 
 # SVG Animation
 
-Any `MotionValue` can drive an SVG presentation attribute directly. Pass it as a
-prop and Motion subscribes to it — no `animate` prop, no keyframes, and no
-component re-render when the value changes.
+Any `MotionValue` can drive an SVG value directly: `cx`, `fill`, `stroke-width`,
+`x1`, `d`, a filter's `stdDeviation`. Pass it as a prop and Motion subscribes to
+it — no `animate` prop, no keyframes, and no component re-render when the value
+changes.
 
 ```svelte
 <script lang="ts">
@@ -83,27 +84,26 @@ The signal-dock demo makes the behavior visible: the ghost ring marks the destin
 the packet blooms and fades there, and its telemetry reads the actual browser-computed
 opacity, transform, and fill. Use **Replay** and **Reverse** to exercise both commits.
 
-## One DOM channel
+## Styles where they exist, attributes where they don't
 
-Every bound value renders as an SVG **presentation attribute** via
-`setAttribute` — `cx`, `stroke-dashoffset`, `x1`/`y1`/`x2`/`y2`, `points`,
-all of them. Transforms are the one exception: they compose on the `style`
-attribute. This is exactly how React Framer Motion renders SVG.
+A value with a CSS property — `cx`, `r`, `fill`, `stroke`, `stroke-width`,
+`opacity`, transforms — is written as an **inline style**. Everything else is an
+**attribute**: the path-drawing values (`pathLength`, `pathOffset`, see below),
+`attrX`/`attrY`/`attrScale`, `d`, and values with no CSS equivalent (`x1`/`x2`,
+`points`, `viewBox`, `stdDeviation`, …). Writing styles is faster than writing
+attributes, and this is how Motion 15 and React Framer Motion render SVG.
 
-That means the DOM you inspect is the live value — a bound `cx` moves the
-element's `cx` **attribute** every frame, and computed style follows it
-(presentation attributes reflect into computed style):
+So read a style-routed value from computed style, not from the attribute:
 
 ```ts
 // After cx.set(60):
-circle.getAttribute('cx')      // "60"   <- the live value
-getComputedStyle(circle).cx    // "60px" <- follows the attribute
+getComputedStyle(circle).cx    // "60px" <- the live value, from the inline style
+circle.getAttribute('cx')      // "40"   <- the server-rendered first paint
 ```
 
-One cascade note: presentation attributes sit at the very bottom of the CSS
-cascade, so a stylesheet rule targeting the same geometry property (e.g.
-`circle { cx: … }`) wins over the animated attribute — the same trade-off
-React Framer Motion makes.
+One cascade note: an inline style beats author CSS, so a stylesheet rule for the
+same property (e.g. `circle { fill: … }`) does not override an animated `fill`.
+Attribute-routed values stay at the bottom of the cascade.
 
 ## Prop names use the DOM spelling
 
@@ -134,11 +134,13 @@ for a plain `<circle>`, and it is what the rendered markup uses.
 
 ## Server rendering
 
-A bound attribute is server-rendered with the MotionValue's current value, so
-the first paint is correct and nothing flashes on hydration. Attribute names are
-emitted with their DOM spelling — `strokeDashoffset` becomes
-`stroke-dashoffset`, while genuinely camelCase names like `viewBox` are left
-alone.
+A bound value is server-rendered with the MotionValue's current value, so the
+first paint is correct and nothing flashes on hydration. With no browser to ask
+which values are CSS properties, the server renders them as attributes (`cx`,
+`fill`, `stroke-width`), bar the values that only work as styles (`opacity`,
+transforms, `clipPath`, `filter`). Attribute names are emitted with their DOM
+spelling — `strokeDashoffset` becomes `stroke-dashoffset`, while genuinely
+camelCase names like `viewBox` are left alone.
 
 ## attrX, attrY, and attrScale
 
@@ -155,7 +157,7 @@ transform. To reach the **attribute** instead, use `attrX`, `attrY`, or
 </script>
 
 <svg viewBox="0 0 300 120">
-  <!-- renders x="10", not transform: translateX(10px) -->
+  <!-- renders x="10px", not transform: translateX(10px) -->
   <motion.rect {attrX} attrY={10} width={40} height={40} />
 </svg>
 ```
@@ -169,17 +171,8 @@ displacement amount. This mirrors Framer Motion's behavior.
 
 </div>
 
-<div class="not-prose my-6 rounded-lg border border-amber-500/30 bg-amber-500/5 p-4 text-sm">
-
-**`attrX`/`attrY`/`attrScale` are inert on `<motion.svg>` itself.** The
-renderer treats the root `<svg>` tag as HTML-like and returns before the
-attribute copy, so a bound `attrX` on a nested `<motion.svg>` leaves the `x`
-attribute at its server-rendered value. Position nested `<svg>` elements with
-`x`/`y` instead — they animate as transforms. This also mirrors React Framer
-Motion; [#456](https://github.com/humanspeak/svelte-motion/issues/456) tracks
-lifting the limitation after 1.x.
-
-</div>
+`attrX`/`attrY`/`attrScale` work on a nested `<motion.svg>` too, where a bound
+`attrX` moves its `x` attribute.
 
 ## Drawing paths
 
@@ -200,6 +193,11 @@ normalized 0–1 values. They animate the underlying `stroke-dasharray` and
 
 Set `pathLength` to `0.5` and half the path is drawn, regardless of its actual
 length in user units.
+
+The gap after each dash defaults to `1 - pathLength`, so the dash and its gap
+always add up to the whole path, and a dash animated along it with `pathOffset`
+loops seamlessly. Set `pathSpacing` to choose the gap yourself.
+`stroke-dashoffset` is only written when you set `pathOffset`.
 
 ## Filter primitives
 

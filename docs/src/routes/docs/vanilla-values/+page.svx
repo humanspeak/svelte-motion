@@ -102,7 +102,7 @@ import { attrEffect, styleEffect, svgEffect } from '@humanspeak/svelte-motion'
 
 const stop = styleEffect('.box', { x, opacity })      // inline styles
 attrEffect(input, { value: count })                    // attributes
-svgEffect(path, { pathLength: progress })              // SVG attributes
+svgEffect(path, { pathLength: progress })              // SVG styles and attributes
 ```
 
 Each returns an unbind function. Import them from this package (not `motion`) so both raw and augmented values type-check.

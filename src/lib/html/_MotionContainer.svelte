@@ -132,10 +132,9 @@
     } from '$lib/components/variantContext.context'
     import { writable } from 'svelte/store'
     import {
-        computeNormalizedSVGInitialAttrs,
-        computeSSRSVGAttrValues,
-        computeSSRSVGStyleValues,
+        buildSVGFirstRenderProps,
         extractSVGMotionValueAttributes,
+        isSVGStyleKey,
         isSVGTag,
         resolveSVGTagName,
         SVG_CSS_STYLE_PROPERTIES,
@@ -609,7 +608,7 @@
             // MotionValue-bound SVG attributes ride as TOP-LEVEL props, the shape
             // `scrapeSVGMotionValuesFromProps` reads: it walks every prop key and
             // claims any MotionValue, mapping transform names onto their `attr*`
-            // form. `buildSVGAttrs`/`renderSVG` then own the DOM writes.
+            // form. The node's `svgEffect` writers then own the DOM writes.
             ...svgMotionValueAttrs,
             // The EFFECTIVE values, not the raw props: `animationState` resolves
             // variants off `visualElement.props`, so it must see the same
@@ -1294,8 +1293,8 @@
     // MotionValue-bound SVG attributes (`cx`, `stroke-width`, `attrX`, …) must be
     // pulled out of `rest` before it reaches the raw spread, or they stringify as
     // `[object Object]`. They are carried into the VisualElement's props instead,
-    // where `scrapeSVGMotionValuesFromProps` binds them and `buildSVGAttrs` /
-    // `renderSVG` write them.
+    // where `scrapeSVGMotionValuesFromProps` binds them and the node's
+    // `svgEffect` writers write them (styles or attributes, per Motion 15).
     //
     // Declared ABOVE the VisualElement creation block: `buildMotionNodeProps()`
     // runs inside that initializer, so a declaration below it would sit in its
@@ -1364,6 +1363,27 @@
                   )
               )
             : undefined
+
+    /**
+     * The latest values a render without a node draws from. On the client the
+     * only node-less render is a featureless `m`: it keeps its first-render
+     * state (upstream `useConstant(make)`), so it reads the init snapshot. The
+     * server seeds them with the SAME function and arguments the client node is
+     * created with (`makeLatestValues`).
+     *
+     * @returns The latest values to render.
+     */
+    const nodelessLatestValues = (): Record<string, unknown> =>
+        typeof window !== 'undefined'
+            ? (featurelessLatestValues ?? {})
+            : makeLatestValues(
+                  buildMotionNodeProps(false),
+                  { initial: inheritedInitialVariant, animate: effectiveAnimate },
+                  buildPresenceContext(),
+                  isSVGTag(String(tag))
+                      ? scrapeSVGMotionValuesFromProps
+                      : scrapeHTMLMotionValuesFromProps
+              )
 
     /**
      * Create this component's motion-dom VisualElement and its projection
@@ -1504,6 +1524,22 @@
         })
     }
     if (typeof window !== 'undefined' && !startedFeatureless) createNodes(false)
+
+    // An SVG element's attributes, built ONCE from the first render's latest
+    // values (the node's seed, or a featureless `m`'s snapshot), as upstream
+    // memoises them on the visual state (framer-motion `render/svg/use-props.ts`
+    // @ v15.0.0). The node owns them after mount, so the spread must never
+    // re-seed them: a stale seed would race it, and a tracked read of a
+    // Svelte-augmented MotionValue would rebuild the spread every frame.
+    const svgFirstRenderAttrs = untrack(() =>
+        isSVGTag(String(tag))
+            ? buildSVGFirstRenderProps(
+                  visualElement?.latestValues ?? nodelessLatestValues(),
+                  String(tag),
+                  { transformTemplate: transformTemplateProp }
+              ).attrs
+            : undefined
+    )
     // The late path: an `m` whose LazyMotion bundle arrives after init.
     $effect.pre(() => {
         if (featureless || visualElement) return
@@ -1723,8 +1759,10 @@
     // The Step 6 skip ruling that kept SVG handling out of plan 002 has since
     // been lifted (svg-through-ve plan 001): the SVG attribute subscription and
     // both hand-rolled path-conversion call sites are gone too. The
-    // SVGVisualElement is the single writer for SVG attributes AND path
-    // drawing — `buildSVGAttrs`/`buildSVGPath` compose, `renderSVG` writes.
+    // SVGVisualElement is the single writer for SVG values AND path drawing:
+    // its `svgEffect` writers (`getSVGValueRender`, motion-dom
+    // `effects/svg/index.ts` @ v15.0.0) write each key as a style or an
+    // attribute, and compose the dash attributes from the raw path values.
 
     let waitCallbackRegistered = $state(false)
     let waitUnsubscribe: (() => void) | null = null
@@ -1810,8 +1848,9 @@
         // WAAPI-accelerated animation is interrupted, `MotionValue.stop()` writes
         // the sampled freeze value onto the MotionValue while `latestValues`
         // still holds the from-state. Two paths do that write: opacity-style
-        // accelerated values go through `NativeAnimationExtended.updateMotionValue`,
-        // and grouped independent transforms (Motion 14.2+) go through
+        // accelerated values go through `NativeAnimation.stop()`, which commits
+        // the sampled value before cancelling (`animation/NativeAnimation.ts`
+        // @ v15.0.0), and grouped independent transforms (Motion 14.2+) go through
         // motion-dom's `TransformAnimation`, whose `stop()` syncs the MotionValue
         // and, from 14.3.1, commits the inline transform synchronously when the
         // group's last animation is released
@@ -1823,25 +1862,38 @@
         //
         // A no-op for non-accelerated keys, whose MotionValue and `latestValues`
         // agree by construction.
+        //
+        // An SVG element other than `<svg>` itself splits its values between
+        // the two channels the way Motion 15 writes them (`getSVGValueRender`,
+        // `motion-dom/src/effects/svg/index.ts` @ v15.0.0): `path*` dashes,
+        // `attr*`, `d` and keys with no CSS property are ATTRIBUTES; everything
+        // with a CSS property (`cx`, `r`, `fill`, `stroke-width`, …) is an inline
+        // STYLE. Svelte writes this slot with `style.cssText`, which replaces the
+        // whole inline style, so every style-routed key must ride along or a
+        // rewrite erases what the node wrote (a node only re-writes a key when its
+        // value changes, so a settled value would stay erased). Attribute-routed
+        // keys stay out: an inline style for one would beat the attribute the
+        // node writes. `isSVGStyleKey` asks the mounted element; without one
+        // only the keys that are styles whatever the element count.
+        const splitsSVGChannels = !!svgAttrSplit && String(tag).toLowerCase() !== 'svg'
         visualElement.values.forEach((value, key) => {
-            values[key] = value.get()
+            // Bound SVG values that only reached the slot with Motion 15 are read
+            // untracked: this library's MotionValues are Svelte-reactive, and a
+            // tracked read would rewrite the style attribute on every frame, a
+            // second writer racing the node. The node writes them; the slot only
+            // has to carry the current value through a rewrite.
+            values[key] =
+                splitsSVGChannels &&
+                !transformProps.has(key) &&
+                !key.startsWith('origin') &&
+                !SVG_CSS_STYLE_PROPERTIES.has(key)
+                    ? untrack((): unknown => value.get())
+                    : value.get()
         })
-        // An SVG element other than `<svg>` itself renders every non-transform
-        // animated value on the ATTRIBUTE channel: `buildSVGAttrs` moves
-        // `state.style` wholesale into `state.attrs` and `renderSVG` writes them
-        // with `setAttribute`. An inline style for one of those keys WINS the
-        // cascade over the presentation attribute the VE writes, freezing the
-        // element at the seeded value (measured: `style="cx: 40"` pinned the
-        // computed `cx` at 40px while the attribute tracked the MotionValue to 60).
-        if (svgAttrSplit && String(tag).toLowerCase() !== 'svg') {
+        if (splitsSVGChannels) {
+            const mounted = visualElement.current as SVGElement | null | undefined
             for (const key of Object.keys(values)) {
-                if (
-                    !transformProps.has(key) &&
-                    !SVG_CSS_STYLE_PROPERTIES.has(key) &&
-                    !key.startsWith('origin')
-                ) {
-                    delete values[key]
-                }
+                if (!isSVGStyleKey(key, mounted)) delete values[key]
             }
             return isNotEmpty(values) ? values : undefined
         }
@@ -1852,6 +1904,18 @@
         // its final state on hydration, so it never animated.
         return isNotEmpty(values) ? values : undefined
     }
+
+    // An SVG element's style before it has a node, written the way Motion 15
+    // writes it (`buildVisualProps(getSVGRender, …)`, see
+    // `buildSVGFirstRenderProps`). HTML keeps `mergeInlineStyles`.
+    const nodelessSVGFirstRender = $derived(
+        !visualElement && isSVGTag(String(tag))
+            ? buildSVGFirstRenderProps(nodelessLatestValues(), String(tag), {
+                  style: inlineStyleBaseWithHolds,
+                  transformTemplate: transformTemplateProp
+              })
+            : undefined
+    )
 
     const renderedInlineStyle = $derived.by(() =>
         // One path now. The controls-specific slot machinery this used to carry
@@ -1870,26 +1934,14 @@
                   readAnimationStateStyleSlot(),
                   transformTemplateProp
               )
-            : mergeInlineStyles(
-                  inlineStyleBaseWithHolds,
-                  // On the client the only node-less render is a featureless
-                  // `m`: it keeps its first-render state (upstream
-                  // `useConstant(make)`), so it reads the init snapshot.
-                  typeof window !== 'undefined'
-                      ? featurelessLatestValues
-                      : makeLatestValues(
-                            buildMotionNodeProps(false),
-                            { initial: inheritedInitialVariant, animate: effectiveAnimate },
-                            buildPresenceContext(),
-                            isSVGTag(String(tag))
-                                ? scrapeSVGMotionValuesFromProps
-                                : scrapeHTMLMotionValuesFromProps
-                        ),
-                  svgAttrSplit
-                      ? computeSSRSVGStyleValues(svgAttrSplit.motionValueAttrs)
-                      : undefined,
-                  transformTemplateProp
-              )
+            : nodelessSVGFirstRender
+              ? nodelessSVGFirstRender.style
+              : mergeInlineStyles(
+                    inlineStyleBaseWithHolds,
+                    nodelessLatestValues(),
+                    undefined,
+                    transformTemplateProp
+                )
     )
 
     // SVG tag names are case-sensitive: our components pass `tag` all-lowercase, but
@@ -1898,18 +1950,7 @@
     const renderTag = $derived(isSVGTag(String(tag)) ? resolveSVGTagName(String(tag)) : tag)
 
     const spreadAttrs = $derived<Record<string, unknown>>(
-        svgAttrSplit
-            ? {
-                  ...svgAttrSplit.staticAttrs,
-                  // `untrack`: this library's MotionValues are Svelte-augmented, so a
-                  // tracked `.get()` here would make the whole attribute spread a
-                  // dependency of every value change — re-rendering each frame of an
-                  // animation and letting Svelte race the VisualElement on
-                  // attr-routed keys. The seed only needs to be correct at render
-                  // time; the SVGVisualElement owns the DOM afterwards.
-                  ...untrack(() => computeSSRSVGAttrValues(svgAttrSplit.motionValueAttrs))
-              }
-            : (rest as Record<string, unknown>)
+        svgAttrSplit ? svgAttrSplit.staticAttrs : (rest as Record<string, unknown>)
     )
 
     // Derived attributes to keep both branches in sync (focusability, data flags, style, class)
@@ -1954,16 +1995,10 @@
         ...(waitEnterBlockedBeforeMount || waitHiddenDisplay !== null
             ? { 'data-presence-wait-hidden': 'true' }
             : {}),
-        // Apply normalized SVG path attributes synchronously on first render to avoid flash
-        // Compute via svg utils (no dynamic import in SSR/derived expressions)
-        ...(() => {
-            if (!initialKeyframes) return {}
-            const attrs = computeNormalizedSVGInitialAttrs(initialKeyframes)
-            if (attrs) {
-                return attrs
-            }
-            return {}
-        })(),
+        // The SVG attributes Motion 15 renders from the latest values (`cx`,
+        // `pathLength` + `stroke-dasharray`, `attrX` → `x`, …), over the
+        // static ones as upstream's `{ ...filteredProps, ...visualProps }`.
+        ...svgFirstRenderAttrs,
         style: renderedInlineStyle,
         class: classProp
     })
@@ -3851,13 +3886,10 @@
             // MotionValue. No snapshot bookkeeping — two accelerated paths
             // freeze an interrupted channel where it is:
             // - opacity-style values: `MotionValue.stop()` routes into
-            //   `NativeAnimation.stop()`, which calls
-            //   `NativeAnimationExtended.updateMotionValue()`
-            //   (NativeAnimationExtended.mjs:54-84). That samples a renderless
-            //   JSAnimation twice at wall-clock elapsed time to recover BOTH
-            //   value and velocity, writes the sampled value to inline style so
-            //   it survives the post-`cancel()` gap, and calls
-            //   `setWithVelocity`.
+            //   `NativeAnimation.stop()`, which syncs the value through its
+            //   `updateMotionValue` hook when one is set, or commits the running
+            //   WAAPI style, before cancelling, so the frozen value survives the
+            //   post-`cancel()` gap (`animation/NativeAnimation.ts` @ v15.0.0).
             // - grouped independent transforms (Motion 14.2+): motion-dom's
             //   `TransformAnimation.stop()` syncs the MotionValue (value and
             //   velocity) from the running WAAPI group before stopping; from
@@ -4015,9 +4047,9 @@
 
                 // The dash attributes used to be rewound here by hand. They are
                 // composed by the VE now: the rewind above jumps the RAW
-                // `pathLength`/`pathSpacing`/`pathOffset` values, `buildSVGPath`
-                // turns them into `stroke-dasharray`/`stroke-dashoffset` (plus
-                // `pathLength="1"`) at build time, and `renderSVG` writes them —
+                // `pathLength`/`pathSpacing`/`pathOffset` values, and the node's
+                // dash writer turns them into `stroke-dasharray`/
+                // `stroke-dashoffset` (plus `pathLength="1"`) as it writes them,
                 // so the `scheduleRenderMicrotask()` above already rewinds them.
 
                 runAnimation()
@@ -4116,12 +4148,11 @@
                 // The synchronous dash-attribute seed that used to live here is
                 // gone. Three things now cover the mount flash it guarded against,
                 // all of them earlier than it was:
-                //   1. `computeNormalizedSVGInitialAttrs(initialKeyframes)` in
-                //      `derivedAttrs` emits `pathLength`/`stroke-dasharray`/
-                //      `stroke-dashoffset` on the FIRST (and server) paint;
-                //   2. `buildSVGPath` composes the same attributes from the seeded
-                //      `latestValues`, which `renderSVG` writes on the VE's first
-                //      render;
+                //   1. `svgFirstRenderAttrs` in `derivedAttrs` emits `pathLength`/
+                //      `stroke-dasharray` (and `stroke-dashoffset` with a
+                //      `pathOffset`) on the FIRST (and server) paint;
+                //   2. the node's dash writer writes the same attributes from the
+                //      seeded `latestValues` on its first render;
                 //   3. the `visibility:hidden` hold in `inlineStyleBaseWithHolds`
                 //      covers the `mounting` window regardless.
 
