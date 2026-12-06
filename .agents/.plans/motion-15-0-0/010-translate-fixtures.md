@@ -8,6 +8,18 @@
 > Expected: no output.
 >
 > **Revision 2026-12-05**: drift baseline moved to `782a94da` (plan 001 merged: Motion 15.0.0 pinned; type-only `VisualElement<any>` change at `motionDomProjection.ts:~37` and `createMotionVisualElement`'s return type, so `motionDomProjection.ts` line numbers shift by +2). The plan-001 tree now has 0 typecheck errors and 7 known unit failures (2 SVG for plan 004, 5 Reorder for plan 007).
+>
+> **Revision 2026-12-05 (2)** (agreed with the maintainer): the first run disproved two parts of this plan.
+> - **wrap-axis-x leaves scope.** Its regex checks drag output (`translateX`), not projection output, and upstream's `tests/react/issue-2255.spec.ts` @ v15.0.0 keeps the same regex. Do not edit it.
+> - **Step 1 is replaced.** For each of the 4 remaining sites (`e2e/independent-transforms/layout-rotating-3d.spec.ts:~83`, the `isDistorted` helpers in `layout-ancestor-rotating-3d/+page.svelte:~76` and `layout-sibling-rotating-3d/+page.svelte:~112`, and `projectionY` in `layout-user-transform/+page.svelte:~100`):
+>   1. Temporarily log the element's inline `transform` mid-layout-animation on the plan-001 tree.
+>   2. Show that the log contains Motion 15 projection output (`translate(Xpx, Ypx)`) that the old regex does not match.
+>   3. Show that the widened regex matches it.
+>   4. Remove the logging. If a site never shows projection output, leave that site alone and report it.
+> - **Use these regexes.**
+>   - `layout-rotating-3d` and the two `isDistorted` helpers: `/translate(?:3d)?\((?!0px, 0px)|translate[XY]\((?!0px\))/`.
+>   - `projectionY`: `/translate(?:3d)?\([^,]+,\s*(-?[\d.]+)px/`. It must NOT accept `translateY(`, because that page sets a user-written `translateY(40px)`.
+> - Step 2's "the inversion now fails" check means each widened check can fail when projection output is present.
 
 ## Status
 
