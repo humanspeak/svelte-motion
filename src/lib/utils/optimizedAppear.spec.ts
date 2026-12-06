@@ -31,7 +31,8 @@ describe('optimizedAppear', () => {
         expect(entries).toEqual([
             {
                 name: 'opacity',
-                keyframes: [0, 1],
+                // Motion 15 renders initial opacity 0 as 0.001
+                keyframes: [0.001, 1],
                 options: {
                     duration: 600,
                     delay: 0,
@@ -50,6 +51,22 @@ describe('optimizedAppear', () => {
                 }
             }
         ])
+    })
+
+    // Motion 15 renders initial opacity 0 as 0.001 on the server, so the
+    // bootstrap must hold that value too, or its `[k0, k0]` ready animation
+    // would pin the element back to 0 until handoff (upstream fixture
+    // `interrupt-delay-before-accelerated.html` uses `[0.001, 1]`).
+    it('maps a first opacity keyframe of exactly 0 to 0.001', () => {
+        const opacityKeyframes = (initial: Record<string, unknown>) =>
+            createOptimizedAppearData(initial as never, { opacity: 1 }).find(
+                (e) => e.name === 'opacity'
+            )?.keyframes
+
+        expect(opacityKeyframes({ opacity: 0 })).toEqual([0.001, 1])
+        expect(opacityKeyframes({ opacity: [0, 0.5] })).toEqual([0.001, 1])
+        expect(opacityKeyframes({ opacity: 0.4 })).toEqual([0.4, 1])
+        expect(opacityKeyframes({ opacity: '0' })).toEqual(['0', 1])
     })
 
     it('emits a WAAPI entry per non-transform CSS property in initial/animate', () => {
