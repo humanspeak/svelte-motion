@@ -71,9 +71,14 @@
     let isTester = $state(false)
     let verdict = $state<Verdict>({ state: 'waiting' })
 
-    /** A recorded transform that projection scaled or translated. */
+    /**
+     * A recorded transform that projection scaled or translated. The pack has
+     * no z, so Motion 15 writes its projection translate as `translate(x, y)`
+     * (motion-dom `projection/styles/transform.ts:20-25` @ `v15.0.0`).
+     */
     const isDistorted = (transform: string) =>
-        transform.includes('scale') || /translate3d\((?!0px, 0px)/.test(transform)
+        transform.includes('scale') ||
+        /translate(?:3d)?\((?!0px, 0px)|translate[XY]\((?!0px\))/.test(transform)
 
     const rerender = () => {
         count += 1
@@ -179,7 +184,7 @@
         <p>
             For 1 s after each re-render, the verdict checks every painted frame: the child's inline
             transform must stay empty (or <code>none</code>), and the card's must have no
-            <code>scale</code> or non-zero <code>translate3d</code>.
+            <code>scale</code> or non-zero <code>translate</code>.
         </p>
     {/snippet}
 </TesterPanel>
