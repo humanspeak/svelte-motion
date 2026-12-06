@@ -1,5 +1,6 @@
 import { scroll } from 'motion'
 import {
+    bindAccelerate,
     motionValue,
     supportsScrollTimeline,
     supportsViewTimeline,
@@ -145,6 +146,8 @@ export type UseScrollReturn = {
  * @returns The `AccelerateConfig` to assign to the progress motion value.
  */
 const makeAccelerateConfig = (axis: 'x' | 'y', options: UseScrollOptions): AccelerateConfig => ({
+    // Motion 15 only binds a value to a native timeline when `bind` is set (VisualElement.bindValue).
+    bind: bindAccelerate,
     factory: (animation: AnimationPlaybackControls) => {
         let cleanup: VoidFunction | undefined
         let cancelRetry: (() => void) | undefined
