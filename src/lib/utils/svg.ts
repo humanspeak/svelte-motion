@@ -1,12 +1,24 @@
-import { camelCaseAttributes, camelToDash, isMotionValue, type MotionValue } from 'motion-dom'
+import {
+    buildVisualProps,
+    camelCaseAttributes,
+    camelToDash,
+    getSVGRender,
+    isMotionValue,
+    isSVGStyle,
+    transformProps,
+    type MotionValue
+} from 'motion-dom'
+import { mergeInlineStyles, parseStyleString, type TransformTemplate } from './style'
 
 /**
- * SVG values Motion renders through CSS instead of presentation attributes.
+ * SVG values that are inline styles on any SVG element, even before there is
+ * an element to ask which values are CSS properties.
  *
- * Mirrors motion-dom's unexported `cssStyleProperties` (`build-attrs.ts`). It
- * must include every value WAAPI can accelerate: WAAPI writes its final value
- * to style, which would otherwise override later attribute writes. `clipPath`
- * and `filter` joined in motion `49452fafb` (#3790).
+ * Mirrors motion-dom's unexported `cssStyleProperties`
+ * (`render/svg/utils/build-attrs.ts` @ v15.0.0), which `getSVGRender` styles
+ * on a tag other than `<svg>`. It must include every value WAAPI can
+ * accelerate: WAAPI writes its final value to style. `clipPath` and `filter`
+ * joined in motion `49452fafb` (#3790).
  */
 export const SVG_CSS_STYLE_PROPERTIES = new Set([
     'transform',
@@ -20,12 +32,42 @@ export const SVG_CSS_STYLE_PROPERTIES = new Set([
 ])
 
 /**
+ * Whether Motion 15 writes `key` to an SVG element as an inline STYLE rather
+ * than an attribute.
+ *
+ * Mirrors `getSVGValueRender` in `motion-dom/src/effects/svg/index.ts`
+ * @ v15.0.0: `path*` dash keys, `attr*` keys and `d` are attributes; transforms,
+ * origins and CSS variables (`isSVGStyle`) are styles; anything else is a style
+ * when the browser has it as a CSS property (`key in element.style`), except
+ * `offset` on a `<stop>`, which is the gradient attribute. Before an element
+ * exists there is no browser to ask, so only the keys that are styles whatever
+ * the element (`isSVGStyle`, plus the CSS-only values in
+ * `SVG_CSS_STYLE_PROPERTIES`) count, as in upstream's `getSVGRender`.
+ *
+ * @param {string} key The latest-value key.
+ * @param {SVGElement | null | undefined} element The mounted element, if any.
+ * @returns {boolean} True when the key belongs in the inline style.
+ * @example
+ * isSVGStyleKey('cx', circle) // true: `cx` is a CSS property
+ * isSVGStyleKey('cx', undefined) // false: no element to ask
+ * isSVGStyleKey('pathLength', circle) // false: a dash attribute
+ * isSVGStyleKey('x1', line) // false: no CSS property
+ */
+export const isSVGStyleKey = (key: string, element: SVGElement | null | undefined): boolean => {
+    if ((key.startsWith('path') && !transformProps.has(key)) || key.startsWith('attr')) {
+        return false
+    }
+    if (key === 'd') return false
+    if (isSVGStyle(key) || SVG_CSS_STYLE_PROPERTIES.has(key)) return true
+    return !!element && key in element.style && !(key === 'offset' && element.tagName === 'stop')
+}
+
+/**
  * Strips the `attr` prefix from `attrX`/`attrY`/`attrScale`, yielding the SVG
  * attribute name upstream renders them as (`x`/`y`/`scale`).
  *
- * Mirrors upstream's `/^attr([A-Z])/` conversion in
- * `motion-dom/src/effects/svg/index.ts`, and the `attrX -> attrs.x` destructuring
- * in `build-attrs.ts:23-25,82-85`.
+ * Mirrors upstream's `/^attr([A-Z])/` conversion (`convertAttrKey` in
+ * `motion-dom/src/effects/svg/index.ts` @ v15.0.0).
  *
  * Apply this to **static** props and to SSR output only. MotionValue-bound props
  * must reach `svgEffect` un-renamed, because it performs this conversion itself;
@@ -66,7 +108,7 @@ export const isSVGMotionValueAttribute = (key: string): boolean => {
  *
  * MotionValue keys are returned **verbatim** so `svgEffect` can apply its own
  * `attr`-prefix conversion and style-vs-attribute routing. Static attr-prefixed
- * props are renamed eagerly, matching upstream's `buildSVGAttrs`.
+ * props are renamed eagerly, with the same conversion `svgEffect` applies.
  *
  * @param {Record<string, unknown>} rest The element's unclaimed props.
  * @returns {{motionValueAttrs: Record<string, MotionValue>, staticAttrs: Record<string, unknown>}}
@@ -102,77 +144,78 @@ export const extractSVGMotionValueAttributes = (
 }
 
 /**
- * Converts a MotionValue-bound prop name into the DOM attribute name to emit
- * during SSR.
- *
- * The `attr` prefix is stripped **before** the casing gate is applied. `attrX` is
- * not a member of `camelCaseAttributes`, so gating first would dash-case it into
- * the inert `attr-x`. Upstream imposes the same ordering: `buildSVGAttrs`
- * destructures `attrX` into `attrs.x` before `renderSVG`
- * (`motion-dom/src/render/svg/utils/render.ts:15-19`) applies
- * `!camelCaseAttributes.has(key) ? camelToDash(key) : key`.
- *
- * @param {string} key The incoming prop name.
- * @returns {string} The DOM attribute name.
+ * The attributes and inline style a motion SVG element renders before it has
+ * an element: on the server, and on the client's first render.
  */
-const toSVGDOMAttrName = (key: string): string => {
-    const resolved = resolveSVGAttrKey(key)
-    return camelCaseAttributes.has(resolved) ? resolved : camelToDash(resolved)
+export type SVGFirstRenderProps = {
+    /** DOM attribute names (`stroke-dasharray`, `pathLength`) to string values. */
+    attrs: Record<string, string>
+    /** The full inline style: the user's style with the visual styles merged in. */
+    style: string
 }
 
 /**
- * Resolves MotionValue-bound SVG attributes to their current values for server
- * rendering, keyed by DOM attribute name.
+ * Builds an SVG element's first-render attributes and inline style from its
+ * latest values, the way Motion 15 does.
  *
- * SSR must emit the MotionValue's current value so the server payload is correct
- * and hydration doesn't flash. SVG attribute names are case-sensitive, so the
- * emitted names go through upstream's casing gate: `strokeDashoffset` becomes
- * `stroke-dashoffset`, while `viewBox` and the filter primitives stay camelCase.
+ * Calls motion-dom's `buildVisualProps(getSVGRender, …)`, as framer-motion's
+ * `render/svg/use-props.ts` @ v15.0.0 does, so the values are written by the
+ * same functions that write them once there is an element. Without an element
+ * there is no browser to say which values are CSS properties, so
+ * (`render/svg/utils/get-render.ts` @ v15.0.0):
+ * - on `<svg>` every value but `viewBox` is a style;
+ * - on any other tag the CSS-only values (`transform`, `opacity`, `clipPath`,
+ *   `filter`, `offset*`) and transforms, origins and CSS variables are styles,
+ *   and everything else (`cx`, `fill`, `strokeWidth`, `attrX` → `x`) is an
+ *   attribute, with its default unit (`attrX: 6` → `x="6px"`);
+ * - `pathLength` writes `pathLength="1"` and `stroke-dasharray` as
+ *   `"<length> <spacing ?? 1 - length>"`; `pathOffset` alone writes
+ *   `stroke-dashoffset`;
+ * - transforms on a tag other than `<svg>` add `transform-origin: 50% 50%`
+ *   and `transform-box: fill-box` (or the `transform-box` in `style`).
  *
- * Style-routed keys (`cx`, `r`, …) SSR correctly as presentation attributes; the
- * client-set CSS property simply wins once `svgEffect` subscribes.
+ * The result is adapted for Svelte: attribute names are dash-cased
+ * (`strokeDasharray` → `stroke-dasharray`) unless SVG keeps them camelCase
+ * (`pathLength`, `viewBox`, `stdDeviation`, …), and the visual styles are
+ * merged into `style`, replacing declarations of the same property.
  *
- * @param {Record<string, MotionValue>} motionValueAttrs MotionValue-bound attrs.
- * @returns {Record<string, string>} DOM attribute names mapped to string values.
+ * @param {Record<string, unknown>} latestValues The element's latest values.
+ * @param {string} tagName The SVG tag name, any casing.
+ * @param {{style?: string, transformTemplate?: TransformTemplate}} [options]
+ *   The serialized user style and the `transformTemplate` prop.
+ * @returns {SVGFirstRenderProps} The attributes and inline style to render.
  * @example
- * computeSSRSVGAttrValues({ attrX: motionValue(3) }) // { x: '3' }
- * computeSSRSVGAttrValues({ strokeDashoffset: motionValue(4) }) // { 'stroke-dashoffset': '4' }
+ * buildSVGFirstRenderProps({ cx: 100, pathLength: 0.5 }, 'circle')
+ * // => { attrs: { cx: '100', pathLength: '1', 'stroke-dasharray': '0.5 0.5' }, style: '' }
  */
-export const computeSSRSVGAttrValues = (
-    motionValueAttrs: Record<string, MotionValue>
-): Record<string, string> => {
+export const buildSVGFirstRenderProps = (
+    latestValues: Record<string, unknown>,
+    tagName: string,
+    {
+        style = '',
+        transformTemplate
+    }: { style?: string; transformTemplate?: TransformTemplate } = {}
+): SVGFirstRenderProps => {
+    const visual = buildVisualProps(
+        getSVGRender,
+        latestValues as Parameters<typeof buildVisualProps>[1],
+        {
+            transformTemplate,
+            // `getTransformRender` reads the user's `transform-box` from here.
+            style: { transformBox: parseStyleString(style)['transform-box'] }
+        },
+        resolveSVGTagName(tagName)
+    )
+
     const attrs: Record<string, string> = {}
-
-    for (const [key, value] of Object.entries(motionValueAttrs)) {
-        if (SVG_CSS_STYLE_PROPERTIES.has(key)) continue
-        // `MotionValue.get()` is `any`; narrow before stringifying.
-        const current = value.get() as string | number | null | undefined
-        if (current === null || current === undefined) continue
-        attrs[toSVGDOMAttrName(key)] = String(current)
+    for (const [name, value] of Object.entries(visual.attrs)) {
+        if (value === null || value === undefined) continue
+        attrs[camelCaseAttributes.has(name) ? name : camelToDash(name)] = String(value)
     }
 
-    return attrs
-}
-
-/**
- * Resolves MotionValue-bound SVG props that upstream renders through CSS.
- *
- * @param motionValueAttrs MotionValue-bound SVG props.
- * @returns Current values for the SVG CSS style slot.
- */
-export const computeSSRSVGStyleValues = (
-    motionValueAttrs: Record<string, MotionValue>
-): Record<string, string | number> => {
-    const styles: Record<string, string | number> = {}
-
-    for (const [key, value] of Object.entries(motionValueAttrs)) {
-        if (!SVG_CSS_STYLE_PROPERTIES.has(key)) continue
-        const current = value.get() as string | number | null | undefined
-        if (current === null || current === undefined) continue
-        styles[key] = current
-    }
-
-    return styles
+    // `buildVisualProps`'s style inherits a `setProperty` from its prototype;
+    // spread to own keys only, as upstream's `use-props.ts` does.
+    return { attrs, style: mergeInlineStyles(style, { ...visual.style }) }
 }
 
 /**
@@ -342,47 +385,4 @@ export const isSVGElement = (element: Element): element is SVGElement => {
         return false
     }
     return element instanceof SVGElement
-}
-
-/**
- * Computes normalized SVG path attributes for initial render without requiring an element.
- *
- * Behavior matches React/Framer Motion parity:
- * - Always sets pathLength="1" whenever any of path props are present
- * - stroke-dasharray = pathLength + ' ' + (pathSpacing ?? 1)
- * - stroke-dashoffset = -(pathOffset ?? 0)
- *
- * The returned object is suitable for direct DOM attribute assignment (dash-cased keys).
- *
- * @param {Record<string, unknown> | null | undefined} initial Incoming initial keyframes object
- * @returns {Record<string, string> | null} Normalized attribute map or null if no path props
- */
-export const computeNormalizedSVGInitialAttrs = (
-    initial: Record<string, unknown> | null | undefined
-): Record<string, string> | null => {
-    if (!initial) return null
-    const hasAny = 'pathLength' in initial || 'pathSpacing' in initial || 'pathOffset' in initial
-    if (!hasAny) return null
-
-    const toUnitless = (v: unknown): string => (typeof v === 'number' ? `${v}` : String(v))
-    const negate = (v: unknown): string => {
-        if (typeof v === 'number') return `${-v}`
-        const s = String(v)
-        return s.startsWith('-') ? s : /^[\d.]+(px)?$/i.test(s) ? `-${s.replace(/px$/i, '')}` : s
-    }
-
-    const len = initial.pathLength ?? 0
-    const spa = initial.pathSpacing ?? 1
-    const off = initial.pathOffset ?? 0
-
-    const dashArray = `${toUnitless(len)} ${toUnitless(spa)}`
-    const dashOffset = negate(off)
-
-    // logging removed
-
-    return {
-        pathLength: '1',
-        'stroke-dasharray': dashArray,
-        'stroke-dashoffset': dashOffset
-    }
 }

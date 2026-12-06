@@ -949,7 +949,9 @@ describe('createMotionVisualElement', () => {
  * TOP-LEVEL props on the VisualElement, which is the shape
  * `scrapeSVGMotionValuesFromProps` reads: it walks every prop key, claims any
  * MotionValue, and maps transform names onto their `attr*` form. From there
- * `buildSVGAttrs`/`renderSVG` own the DOM.
+ * the node's `svgEffect` writers own the DOM: under Motion 15 a value with a
+ * CSS property is an inline style, and path dashes, `attr*`, `d` and values
+ * with no CSS property are attributes (`effects/svg/index.ts` @ v15.0.0).
  *
  * These assert the BEHAVIOUR that migration depends on — that the values land
  * on the node and reach the attribute channel — not which function was called.
@@ -991,7 +993,7 @@ describe('SVG motion-value attribute routing', () => {
     it('maps a transform-named MotionValue onto its attr* form, not the CSS transform', () => {
         // `x` is a transform prop, so the SVG scraper renames it `attrX` —
         // upstream's way of keeping the attribute channel distinct from the
-        // CSS transform. `buildSVGAttrs` then emits it as the `x` attribute.
+        // CSS transform. `svgEffect` then writes it as the `x` attribute.
         const x = motionValue(10)
         const ve = createMotionVisualElement({
             props: { x } as unknown as MotionNodeOptions,
@@ -1006,31 +1008,53 @@ describe('SVG motion-value attribute routing', () => {
         ve.unmount()
     })
 
-    it('renders bound values onto the ATTRIBUTE channel, and tracks later changes', () => {
-        const cx = motionValue(40)
+    it('renders a bound value with a CSS property as an inline style, and tracks later changes', () => {
+        // `fill` rather than `cx`: jsdom's style knows both, but rejects a
+        // unitless `cx` that a browser's SVG parsing accepts.
+        const fill = motionValue('red')
         const ve = createMotionVisualElement({
-            props: { cx } as unknown as MotionNodeOptions,
+            props: { fill } as unknown as MotionNodeOptions,
             isSVG: true
         })
         ve.mount(path)
-        ve.update({ cx } as unknown as MotionNodeOptions, null)
+        ve.update({ fill } as unknown as MotionNodeOptions, null)
         ve.render()
 
-        // The upstream channel: `buildSVGAttrs` moves every non-transform value
-        // into `attrs` for a non-`<svg>` tag and `renderSVG` uses setAttribute.
-        expect(path.getAttribute('cx')).toBe('40')
-        expect(path.style.cx).toBe('')
+        // Motion 15: `fill` is in `element.style`, so `getSVGValueRender` picks
+        // the style writer and leaves the attribute alone.
+        expect(path.style.fill).toBe('red')
+        expect(path.getAttribute('fill')).toBeNull()
 
-        cx.set(60)
+        fill.set('blue')
         ve.render()
-        expect(path.getAttribute('cx')).toBe('60')
+        expect(path.style.fill).toBe('blue')
 
         ve.unmount()
     })
 
-    it('composes path drawing from raw pathLength via buildSVGPath', () => {
-        // The two hand-rolled `transformSVGPathProperties` call sites are gone
-        // (Step 3): the raw value reaches the render state and the VE converts.
+    it('renders a bound value with no CSS property as an attribute', () => {
+        const x1 = motionValue(5)
+        const ve = createMotionVisualElement({
+            props: { x1 } as unknown as MotionNodeOptions,
+            isSVG: true
+        })
+        ve.mount(path)
+        ve.update({ x1 } as unknown as MotionNodeOptions, null)
+        ve.render()
+
+        expect(path.getAttribute('x1')).toBe('5')
+
+        x1.set(9)
+        ve.render()
+        expect(path.getAttribute('x1')).toBe('9')
+
+        ve.unmount()
+    })
+
+    it('composes path drawing from raw pathLength with the 1 - pathLength spacing', () => {
+        // The raw value reaches the node and its dash writer converts it. With
+        // no `pathSpacing` the gap is `1 - pathLength`, and with no `pathOffset`
+        // no `stroke-dashoffset` is written (`effects/svg/index.ts` @ v15.0.0).
         const ve = createMotionVisualElement({
             props: { initial: { pathLength: 0.25 } },
             isSVG: true,
@@ -1040,8 +1064,8 @@ describe('SVG motion-value attribute routing', () => {
         ve.render()
 
         expect(path.getAttribute('pathLength')).toBe('1')
-        expect(path.getAttribute('stroke-dasharray')).toBe('0.25 1')
-        expect(path.getAttribute('stroke-dashoffset')).toBe('0')
+        expect(path.getAttribute('stroke-dasharray')).toBe('0.25 0.75')
+        expect(path.getAttribute('stroke-dashoffset')).toBeNull()
 
         ve.unmount()
     })

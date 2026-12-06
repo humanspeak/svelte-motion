@@ -24,7 +24,9 @@ test.describe('SVG pathLength Animation', () => {
         /**
          * pathLength animation should be implemented by Motion library using:
          * - Setting pathLength="1" attribute on the SVG path element
-         * - Animating strokeDasharray from "0 1" to "1 1"
+         * - Animating stroke-dasharray from "0 1" to "1 0": with no pathSpacing
+         *   the gap is `1 - pathLength` (Motion 15, `effects/svg/index.ts`
+         *   @ v15.0.0), so the dash pattern always sums to the path length
          * - This creates the line-drawing effect
          */
 
@@ -65,7 +67,7 @@ test.describe('SVG pathLength Animation', () => {
             })
             .toBe(true)
 
-        // Initially, stroke-dasharray should represent ~0% drawn (approximately "0px 1px")
+        // Initially, stroke-dasharray should represent ~0% drawn (approximately "0 1")
         await expect
             .poll(
                 async () => {
@@ -77,56 +79,58 @@ test.describe('SVG pathLength Animation', () => {
                         .map((v) => parseFloat(v))
                         .filter((n) => Number.isFinite(n))
                     if (values.length < 2) return false
-                    // Be tolerant across environments: first value should be substantially smaller than the second
-                    return values[0] <= values[1] && values[0] < Math.max(0.1, values[1] * 0.2)
+                    // Be tolerant across environments: the dash is still short, and
+                    // dash + gap sum to the normalised length (gap = 1 - pathLength).
+                    return values[0] < 0.2 && Math.abs(values[0] + values[1] - 1) < 0.01
                 },
                 {
-                    message:
-                        'stroke-dasharray should start with a small first value (near 0) relative to the second segment',
+                    message: 'stroke-dasharray should start near "0 1"',
                     timeout: 4000
                 }
             )
             .toBe(true)
 
-        // Dashoffset should default to ~0px unless pathOffset is provided
-        await expect
-            .poll(async () => (await getStrokeDashoffset()).includes('0'), {
-                message: 'stroke-dashoffset should default to 0px when pathOffset is not provided',
-                timeout: 1000
-            })
-            .toBe(true)
+        // Without a pathOffset, no stroke-dashoffset attribute is written at all
+        // (Motion 15 writes it only when pathOffset has a value).
+        expect(await path.getAttribute('stroke-dashoffset')).toBeNull()
+        expect(await getStrokeDashoffset()).toMatch(/^0(px)?$/)
 
-        // After animation progresses, stroke-dasharray first value should increase
-        // while pathSpacing remains at upstream's default `1`.
+        const readDash = async (): Promise<number[] | null> => {
+            const dasharray = await getStrokeDasharray()
+            if (dasharray === 'none') return null
+            return dasharray.split(/[\s,]+/).map((v) => parseFloat(v))
+        }
+
+        // After animation progresses, the dash grows and the gap shrinks with it:
+        // pathSpacing defaults to `1 - pathLength`.
         await expect
             .poll(
                 async () => {
-                    const dasharray = await getStrokeDasharray()
-                    if (dasharray === 'none') return false
-                    const values = dasharray.split(/[\s,]+/).map((v) => parseFloat(v))
-                    // First value should be significantly larger than 0 and the gap should remain 1.
-                    return values[0] > 0.3 && values[1] > 0.95
+                    const values = await readDash()
+                    if (!values) return false
+                    return (
+                        values[0] > 0.3 &&
+                        values[0] < 0.9 &&
+                        Math.abs(values[0] + values[1] - 1) < 0.01
+                    )
                 },
                 {
-                    message:
-                        'strokeDasharray should increase while preserving default pathSpacing=1',
+                    message: 'stroke-dasharray should read "x 1-x" mid-animation',
                     timeout: 2500
                 }
             )
             .toBe(true)
 
-        // At the end, stroke-dasharray should be approximately "1 1" (fully drawn)
+        // At the end, stroke-dasharray is "1 0" (fully drawn).
         await expect
             .poll(
                 async () => {
-                    const dasharray = await getStrokeDasharray()
-                    if (dasharray === 'none') return false
-                    const values = dasharray.split(/[\s,]+/).map((v) => parseFloat(v))
-                    // First value should be close to 1 (fully drawn) in normalized units
-                    return values[0] > 0.9 && values[1] > 0.95
+                    const values = await readDash()
+                    if (!values) return false
+                    return values[0] > 0.999 && values[1] < 0.001
                 },
                 {
-                    message: 'stroke-dasharray should end near "1 1" for fully drawn path',
+                    message: 'stroke-dasharray should end at "1 0" for a fully drawn path',
                     timeout: 3000
                 }
             )
