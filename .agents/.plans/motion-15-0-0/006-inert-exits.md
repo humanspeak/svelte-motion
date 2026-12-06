@@ -8,6 +8,13 @@
 > Expected: no output. On a change, compare the excerpts below; on a mismatch, STOP.
 >
 > **Revision 2026-12-05**: drift baseline moved to `782a94da` (plan 001 merged: Motion 15.0.0 pinned; type-only `VisualElement<any>` change at `motionDomProjection.ts:~37` and `createMotionVisualElement`'s return type, so `motionDomProjection.ts` line numbers shift by +2). The plan-001 tree now has 0 typecheck errors and 7 known unit failures (2 SVG for plan 004, 5 Reorder for plan 007).
+>
+> **Revision 2026-12-05 (2)**: the first run hit the STOP: two `e2e/animate-presence` specs regress because exiting elements are now `inert`, as in Motion 15. Under the maintainer's standing rule (adopt upstream), the tests change, not the behaviour. Now in scope:
+> - **`e2e/animate-presence/owned-child.spec.ts:~50`** "preserves live canvas pixels and focus while exiting": keep the canvas-pixel check. Replace the focus assertions with checks for Motion 15's behaviour: the exiting subtree has `inert` and the input is no longer focused. Rename the test to match. Update `src/routes/tests/animate-presence/owned-child/+page.svelte`'s focus-status text and any explanation or TesterPanel copy that promises focus is retained.
+> - **`e2e/animate-presence/pop-layout-scroll-siblings.spec.ts:~812`** (and any other sampler in that file that hit-tests the exiting element): `elementFromPoint` skips `inert` elements, so the sampler now misses the pink item. Inside the page-side sampler, synchronously take `inert` off the exiting element, run `elementFromPoint`, and put `inert` back. This all happens in one task, with no paint in between, so what is on screen is unchanged. The test then measures what is painted again. Do not loosen any threshold.
+> - **`src/lib/components/__tests__/PresenceInertHarness.svelte`** (test-only harness, already written) is accepted into scope.
+>
+> Keep the existing source changes. Rebuild, then rerun the full e2e command. Only the 3 `use-presence` failures owned by plan 003 may remain.
 
 ## Status
 
@@ -77,6 +84,8 @@ and the re-entry branch
 ## Scope
 
 **In scope**: `src/lib/components/PresenceChild.svelte`, a new `src/lib/components/__tests__/presenceInert.spec.ts` (or the nearest existing PresenceChild spec), `docs/src/routes/docs/animate-presence/+page.svx` (the `:~71` note), `.changeset/inert-exits.md`.
+
+**Also in scope (rev. 2)**: the three files named in Revision 2026-12-05 (2).
 
 **Out of scope**: `presence.ts` (clone path already inert; plan 003 edits that file), `AnimatePresence.svelte`.
 

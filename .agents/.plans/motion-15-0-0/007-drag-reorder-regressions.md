@@ -8,6 +8,8 @@
 > Expected: only changes from plans merged before this lane was cut (plans 001–006). Compare the excerpts below; on a mismatch, STOP.
 >
 > **Revision 2026-12-05**: drift baseline moved to `782a94da` (plan 001 merged: Motion 15.0.0 pinned; type-only `VisualElement<any>` change at `motionDomProjection.ts:~37` and `createMotionVisualElement`'s return type, so `motionDomProjection.ts` line numbers shift by +2). The plan-001 tree now has 0 typecheck errors and 7 known unit failures (2 SVG for plan 004, 5 Reorder for plan 007).
+>
+> **Revision 2026-12-06 (2)**: the Firefox STOP in Step 5 is resolved as pre-existing. `main`'s `playwright.config.ts` has no Firefox project. The 12 Firefox drag failures (`brutalist-stage`, `controls`, `ref-constraints-shift`, `settle-cancel`, `axis-handoff`, `flick-from-standstill`) are exactly the specs that open PR #521 adjusts for Firefox (`649d027f`, `e1e7c847`). On that branch (Motion 14.14.0 with #521's test fixes) all 23 tests in those files pass in Firefox; the guard ran this on port 4409. The Firefox gate for this plan is therefore deferred to the batch's full run after #521 lands. Finish Step 6 (changeset) and report. The guard also confirmed that this fix clears plan 003's 3 `use-presence` e2e failures (11/11 pass on this lane alone).
 
 ## Status
 
