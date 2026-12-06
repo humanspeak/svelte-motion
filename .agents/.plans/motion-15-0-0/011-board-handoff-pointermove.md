@@ -4,7 +4,9 @@
 >
 > **Never use `git stash`.** **Port**: `PW_PORT=4411`. Never use or kill port 4198. Never set `PW_REUSE_SERVER`.
 >
-> **Drift check (run first)**: `git diff --stat <plan-007 merge SHA>..HEAD -- src/lib/components/Reorder/board.ts` (dispatcher fills in the SHA), then confirm `receive` still matches the description below.
+> **Drift check (run first)**: `git diff --stat 13ba0922..HEAD -- src/lib/components/Reorder/board.ts`, then confirm `receive` still matches the description below.
+>
+> **Revision 2026-12-06**: drift baseline filled in as `13ba0922`, where `feat/motion-15.0.0` has plans 001, 002, 003, 004, 007 and 008 merged. On that tree `pnpm check` gives 0 errors and `pnpm test:only` passes 1835/1835. Reorder and drag work again: plan 007's root cause was the MOUNT effect tracking bound MotionValues, fixed with `untrack` in `_MotionContainer.svelte`. Plans 006 (PresenceChild `inert`) and 010 (test regexes) are still running in parallel and don't touch this plan's files.
 
 ## Status
 
@@ -14,7 +16,7 @@
 - **Depends on**: 007 (it edits Reorder code and must make basic Reorder work first)
 - **Wave**: 3
 - **Category**: migration / bug
-- **Planned at**: commit `96b88888`, 2026-12-04
+- **Planned at**: commit `96b88888`, 2026-12-04; re-baselined at `13ba0922` on 2026-12-06
 
 ## Why this matters
 
