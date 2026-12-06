@@ -1,6 +1,6 @@
 import type { AnimatePresenceMode, MotionExit, MotionTransition } from '$lib/types'
 import { animate } from 'motion'
-import { nodeGroup, visualElementStore } from 'motion-dom'
+import { frame, nodeGroup, visualElementStore } from 'motion-dom'
 import { getContext, setContext, tick } from 'svelte'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { markExiting } from './layout'
@@ -22,6 +22,7 @@ import {
     type PresenceExitResolver,
     type PresenceLayoutHandOff
 } from './presence'
+import { createMotionVisualElement } from './visualElementCore'
 
 // Shared context store for mock - exposed for clearing between tests
 const mockContextStore = new Map<symbol | string, unknown>()
@@ -2118,13 +2119,12 @@ describe('exit holds (plan 012)', () => {
         boundary.appendChild(innerEl)
         host.appendChild(boundary)
         const exit = deferred()
-        const visualElement = {
-            current: innerEl as HTMLElement,
-            animationState: { setActive: vi.fn(() => exit.promise) },
-            projection: undefined,
-            unmount: vi.fn()
-        }
-        visualElementStore.set(innerEl, visualElement as never)
+        // A real VisualElement, as the exit clone rebinds its values (plan
+        // 003), with its exit stubbed.
+        const visualElement = Object.assign(createMotionVisualElement({ props: {} }), {
+            animationState: { setActive: vi.fn(() => exit.promise) }
+        })
+        visualElement.mount(innerEl)
         return { boundary, innerEl, exit, visualElement }
     }
 
@@ -2274,6 +2274,91 @@ describe('exit holds (plan 012)', () => {
         runFrames()
         await new Promise((resolve) => setTimeout(resolve, 50))
         expect(clone.isConnected).toBe(false)
+    })
+
+    /** Resolves after the next frame's render step has written its styles. */
+    const nextFrame = () => new Promise<void>((resolve) => frame.postRender(() => resolve()))
+
+    it('10v: a held child’s values write to its exit clone, not the detached original', async () => {
+        const adapter = mountAdapter(el, { layout: true })
+        const opacity = adapter.visualElement.getValue('opacity', 1)
+        const ctx = createAnimatePresenceContext({})
+        register(ctx, 's', el, { handOff: adapterHandOff(adapter) })
+        el.remove()
+        ctx.unregisterChild('s')
+        const clone = parent.querySelector<HTMLElement>(':scope > [data-clone]')!
+        expect(adapter.visualElement.current).toBe(clone)
+
+        // Motion 15 binds each value's write to the element it was bound on
+        // (`addStyleValue`, effects/style/index.ts @ v15.0.0).
+        opacity.set(0.3)
+        await nextFrame()
+
+        expect(el.style.opacity).not.toBe('0.3')
+        expect(clone.style.opacity).toBe('0.3')
+        ctx.dispose()
+    })
+
+    it('10w: a nested VisualElement without an adapter writes to its clone copy', async () => {
+        const { innerEl, exit, visualElement } = propagatingChild(el)
+        const opacity = visualElement.getValue('opacity', 1)
+        const ctx = createAnimatePresenceContext({})
+        register(ctx, 't', el, { exit: { opacity: 0 } })
+        el.remove()
+        ctx.unregisterChild('t')
+        const clone = parent.querySelector<HTMLElement>(':scope > [data-clone]')!
+        const copy = clone.querySelector<HTMLElement>('.inner')!
+        expect(visualElement.current).toBe(copy)
+        expect(visualElementStore.get(copy)).toBe(visualElement)
+
+        opacity.set(0.3)
+        await nextFrame()
+
+        expect(innerEl.style.opacity).not.toBe('0.3')
+        expect(copy.style.opacity).toBe('0.3')
+        exit.resolve()
+        await drain()
+        ctx.dispose()
+    })
+
+    it('10x: a plain MotionNode from animate() in a propagated subtree is left on its element', async () => {
+        const { animate: realAnimate } = await vi.importActual<typeof import('motion')>('motion')
+        const boundary = document.createElement('div')
+        boundary.className = 'animate-presence-container'
+        boundary.setAttribute('data-propagate', '')
+        const innerEl = document.createElement('div')
+        innerEl.className = 'inner'
+        boundary.appendChild(innerEl)
+        el.appendChild(boundary)
+        await realAnimate(innerEl, { opacity: 0.5 }, { duration: 0.01 })
+        const node = visualElementStore.get(innerEl)
+        expect(node).toBeDefined()
+        // A plain node, as `animate()` makes: no `unmount`, `update` or
+        // `animationState` (render/store.ts @ v15.0.0).
+        expect(typeof node.unmount).toBe('undefined')
+        const errors: unknown[] = []
+        const onError = (event: PromiseRejectionEvent | ErrorEvent) =>
+            errors.push('reason' in event ? event.reason : event.error)
+        window.addEventListener('unhandledrejection', onError)
+        window.addEventListener('error', onError)
+        const ctx = createAnimatePresenceContext({})
+        register(ctx, 'u', el, { exit: { opacity: 0 } })
+        el.remove()
+
+        expect(() => ctx.unregisterChild('u')).not.toThrow()
+        const clone = parent.querySelector<HTMLElement>(':scope > [data-clone]')!
+        expect(clone).toBeTruthy()
+        runFrames()
+        await drain()
+        await flush()
+
+        window.removeEventListener('unhandledrejection', onError)
+        window.removeEventListener('error', onError)
+        expect(errors).toEqual([])
+        expect(clone.isConnected).toBe(false)
+        expect(node.current).toBe(innerEl)
+        expect(visualElementStore.get(innerEl)).toBe(node)
+        ctx.dispose()
     })
 
     describe('a layout clone in a clamped scroller (015a 6a setup)', () => {

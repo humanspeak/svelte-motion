@@ -20,6 +20,7 @@ import {
     readTransformValue,
     transformPropOrder,
     transformProps,
+    VisualElement,
     visualElementStore,
     type PresenceContextProps
 } from 'motion-dom'
@@ -1122,6 +1123,23 @@ const hasTransformKeyframes = (animation: Animation): boolean =>
         .some((keyframe) => 'transform' in keyframe)
 
 /**
+ * Whether a `visualElementStore` entry is a VisualElement. From Motion 15 the
+ * store is motion-dom's `nodeStore`, which also holds the plain `MotionNode`s
+ * that `animate()`, `styleEffect()` and `svgEffect()` make
+ * (render/store.ts @ v15.0.0); those have no `unmount`, `update` or
+ * `animationState`.
+ *
+ * @param entry A store entry, or `undefined`.
+ * @returns True for a VisualElement, or an object shaped like one (it can be
+ *     unmounted, which a plain node can't).
+ */
+const isVisualElement = (entry: unknown): entry is VisualElement<unknown> =>
+    entry instanceof VisualElement ||
+    (typeof entry === 'object' &&
+        entry !== null &&
+        typeof (entry as { unmount?: unknown }).unmount === 'function')
+
+/**
  * Keep an exiting element's running animations going on its held clone (plan
  * 012 A2), as upstream keeps animating the exiting element itself.
  *
@@ -1170,13 +1188,8 @@ const continueAnimationsOnClone = (
         // `onUpdate` does that here (`VisualElement.update`), while the
         // VisualElement's `current` is still the element its group is keyed
         // by; their motion values are synced from the compositor first.
-        const visualElement = visualElementStore.get(element) as
-            | {
-                  getProps(): Record<string, unknown>
-                  presenceContext: unknown
-                  update(props: unknown, presenceContext: unknown): void
-              }
-            | undefined
+        const entry: unknown = visualElementStore.get(element)
+        const visualElement = isVisualElement(entry) ? entry : undefined
         if (visualElement && !visualElement.getProps().onUpdate) {
             const props = visualElement.getProps()
             const context = visualElement.presenceContext
@@ -1209,7 +1222,6 @@ const continueAnimationsOnClone = (
         complete(): void
         time: number
         duration: number
-        _animation?: { tick?: (timestamp: number) => unknown }
     }
     const visualElement = visualElementStore.get(element) as
         { values: Map<string, unknown> } | undefined
@@ -1250,10 +1262,10 @@ const continueAnimationsOnClone = (
                 for (const [value, track] of tracks) {
                     if (value.animation !== track) continue
                     // Its group, which would have ticked it to the end, is
-                    // keyed by the element: tick it past its end here, which
-                    // writes its final value and finishes it.
+                    // keyed by the element: finish it here.
+                    // `ValueTrack.complete()` writes its final value
+                    // (animation/MultiValueAnimation.ts:309 @ v15.0.0).
                     track.complete()
-                    track._animation?.tick?.(performance.now() + 1e7)
                 }
                 // What the orphaned group still holds on the clone (its
                 // static base) goes with it: the VisualElement renders now.
@@ -1310,11 +1322,18 @@ const rehomeDescendants = (
                 childInScope = inScope && propagates
                 childUnderPropagate = childInScope
             }
-            const visualElement = visualElementStore.get(o) as
-                (VisualElementLike & { animationState?: ExitAnimationState }) | undefined
+            // From Motion 15 the store also holds the plain nodes `animate()`
+            // and the style effects make (render/store.ts @ v15.0.0): those
+            // stay on the original element, torn down with it.
+            const entry: unknown = visualElementStore.get(o)
+            const visualElement = isVisualElement(entry)
+                ? (entry as VisualElement<unknown> & { animationState?: ExitAnimationState })
+                : undefined
             if (visualElement && o instanceof HTMLElement) {
                 const propagating = underPropagate && inScope
-                const adapter = MotionDomProjectionAdapter.adapterFor(visualElement.projection)
+                const adapter = MotionDomProjectionAdapter.adapterFor(
+                    visualElement.projection as object | undefined
+                )
                 if (held || propagating) {
                     if (adapter?.isMounted) {
                         const exiting = held && childInScope && adapter.measuresLayout
@@ -1322,9 +1341,7 @@ const rehomeDescendants = (
                         const hold = adapter.handOffToExitClone(c, () => settle?.(), { exiting })
                         if (hold) settle = join({ hold, settles: exiting })
                     } else if (visualElement.current === o) {
-                        visualElement.current = c
-                        visualElementStore.delete(o)
-                        visualElementStore.set(c, visualElement as never)
+                        MotionDomProjectionAdapter.moveVisualElementTo(visualElement, o, c)
                         join({
                             hold: {
                                 cancel: () => visualElement.unmount(),
@@ -1347,12 +1364,6 @@ const rehomeDescendants = (
         }
     }
     visit(original, clone, true, false)
-}
-
-type VisualElementLike = {
-    current: unknown
-    projection?: object
-    unmount(): void
 }
 
 /**

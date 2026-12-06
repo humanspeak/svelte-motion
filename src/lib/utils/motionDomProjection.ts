@@ -1187,14 +1187,69 @@ export class MotionDomProjectionAdapter {
     /** Re-point the node, its renderer and this adapter at `clone`; defer `unmount()`. */
     private rehome(original: HTMLElement, clone: HTMLElement): void {
         this.projection.instance = clone
-        this.visualElement.current = clone
-        visualElementStore.delete(original)
-        visualElementStore.set(clone, this.visualElement)
+        MotionDomProjectionAdapter.moveVisualElementTo(this.visualElement, original, clone)
         const self = MotionDomProjectionAdapter
         if (self.byElement.get(original) === this) self.byElement.delete(original)
         self.byElement.set(clone, this)
         this.element = clone
         this.handOff = { original, unmountRequested: false }
+    }
+
+    /**
+     * Move a mounted VisualElement from one element to another (an exit
+     * clone), so its values write to the new element. Every change of a
+     * VisualElement's `current` goes through here.
+     *
+     * Motion 15 captures the element in each value's write function when the
+     * value is bound (`HTMLVisualElement.bind = addStyleValue`,
+     * render/html/HTMLVisualElement.ts:91; `getStyleRender`,
+     * effects/style/index.ts @ v15.0.0), so re-pointing `current` alone
+     * leaves them writing to `from`. Upstream's `adoptElement`
+     * (animation/animate/element.ts:117) moves values between nodes on one
+     * element, not one node to another element, so it doesn't apply. This
+     * tears the bindings down as `VisualElement.unmount` does
+     * (render/VisualElement.ts:465-480), including the shared `transform` /
+     * `origin` renders cached in `shared`, then binds every value to `to` as
+     * `mount` does (:426) and writes them all. A transform group stays keyed
+     * by `from`: the presence code moves its compositor animations to the
+     * clone itself (`continueAnimationsOnClone`).
+     *
+     * @param visualElement The mounted VisualElement to move.
+     * @param from The element it is bound to now.
+     * @param to The element to bind it to.
+     * @returns Nothing.
+     *
+     * @example
+     * ```ts
+     * MotionDomProjectionAdapter.moveVisualElementTo(visualElement, original, clone)
+     * ```
+     */
+    static moveVisualElementTo(
+        visualElement: ProjectionVisualElement,
+        from: Element,
+        to: Element
+    ): void {
+        // `bindings`, `stop` and `bindValue` are protected, and `numPending`
+        // internal, on `MotionNode` (node/MotionNode.ts @ v15.0.0).
+        type NodeBinding = { render?: unknown }
+        const node = visualElement as unknown as {
+            bindings: Record<string, NodeBinding | undefined>
+            numPending: number
+            stop(binding: NodeBinding): void
+            bindValue(key: string, value?: unknown): void
+        }
+        for (const binding of Object.values(node.bindings)) {
+            if (binding) node.stop(binding)
+        }
+        node.bindings = {}
+        visualElement.shared = undefined
+        node.numPending = 0
+        visualElement.isAllPending = false
+        visualElement.current = to
+        if (visualElementStore.get(from) === visualElement) visualElementStore.delete(from)
+        visualElementStore.set(to, visualElement)
+        visualElement.values.forEach((value, key) => node.bindValue(key, value))
+        visualElement.render()
     }
 
     /** The hold ending a hand-off: disarms the release and runs a deferred unmount. */
