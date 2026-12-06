@@ -75,13 +75,13 @@ Not in the CHANGELOG but found:
 | [002](002-scroll-accelerate-bind.md) | `useScroll` sets `bind: bindAccelerate` | 2 | P1 | S | 001 | `scroll.svelte.ts` + spec | DONE (`a4c402b9`) |
 | [003](003-exit-clone-rebind.md) | Rebind writes on exit-clone hand-off; guard non-VisualElement store entries | 2 | P1 | M | 001 | `presence.ts`, `motionDomProjection.ts` (`rehome` + helper only), presence spec | DONE (`f83e189e`) |
 | [004](004-svg-style-channel.md) | SVG style channel, `pathSpacing`, SSR via `buildVisualProps`, docs | 2 | P1 | M–L | 001 | `_MotionContainer.svelte` (style slot, SVG SSR, stale comments), `svg.ts` + spec, `visualElementCore.spec.ts` (SVG block), 3 e2e specs, nested-svg page, svg-animation + vanilla-values docs | DONE (`ed2a6f28`) |
-| [005](005-opacity-0001.md) | `initial` opacity 0 → 0.001 | 3 | P2 | S–M | 001, 004 | `visualElementCore.ts` (`makeLatestValues`), `optimizedAppear.ts`, `_MotionContainer.svelte` (call sites), specs | TODO |
-| [006](006-inert-exits.md) | `inert` on real-node exits | 2 | P2 | S | — | `PresenceChild.svelte`, new spec, animate-presence docs | IN PROGRESS |
+| [005](005-opacity-0001.md) | `initial` opacity 0 → 0.001 | 3 | P2 | S–M | 001, 004 | `visualElementCore.ts` (`makeLatestValues`), `optimizedAppear.ts`, `_MotionContainer.svelte` (call sites), specs | IN PROGRESS |
+| [006](006-inert-exits.md) | `inert` on real-node exits | 2 | P2 | S | — | `PresenceChild.svelte`, new spec, animate-presence docs | DONE (`cdc837c0`) |
 | [007](007-drag-reorder-regressions.md) | Drag + Reorder regressions (investigation gate) | 2 | P1 | M–L | 001 | `motionDomProjection.ts` (not `rehome`/`readSnapshotVelocity`), `Reorder/**` (not `board.ts` `receive`), drag wiring in `_MotionContainer.svelte`, `vanillaDrag.ts` | DONE (`0948fb6e`) |
 | [008](008-dom-drag-dom-layout.md) | `domDrag` / `domLayout` bundles | 2 | P3 | S | — | `src/lib/features/*`, `index.ts`, lazy-motion docs, new test page + e2e, `+page.svelte` link | DONE (`5a38a819`) |
-| [009](009-velocity-last-two-frames.md) | Layout velocity from last two frames | 3 | P2 | S | 001, 003, 007 | `motionDomProjection.ts` (`readSnapshotVelocity`) + spec | TODO |
-| [010](010-translate-fixtures.md) | Projection checks recognise `translate(x, y)` | 2 | P2 | S | 001 | `e2e/reorder/wrap-axis-x.spec.ts`, `e2e/independent-transforms/layout-rotating-3d.spec.ts`, 3 test pages | IN PROGRESS |
-| [011](011-board-handoff-pointermove.md) | Board keeps the handoff pointermove | 3 | P2 | S–M | 007 | `Reorder/board.ts` (`receive`), board specs | TODO |
+| [009](009-velocity-last-two-frames.md) | Layout velocity from last two frames | 3 | P2 | S | 001, 003, 007 | `motionDomProjection.ts` (`readSnapshotVelocity`) + spec | IN PROGRESS |
+| [010](010-translate-fixtures.md) | Projection checks recognise `translate(x, y)` | 2 | P2 | S | 001 | `e2e/reorder/wrap-axis-x.spec.ts`, `e2e/independent-transforms/layout-rotating-3d.spec.ts`, 3 test pages | DONE (`4fd62387`) |
+| [011](011-board-handoff-pointermove.md) | Board keeps the handoff pointermove | 3 | P2 | S–M | 007 | `Reorder/board.ts` (`receive`), board specs | IN PROGRESS |
 
 Status values: TODO | IN PROGRESS | DONE | BLOCKED (reason) | REJECTED (reason) | SUPERSEDED (by).
 
