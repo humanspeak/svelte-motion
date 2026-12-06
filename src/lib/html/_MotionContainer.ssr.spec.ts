@@ -1,4 +1,5 @@
 import { render } from '@testing-library/svelte'
+import { motionValue } from 'motion-dom'
 import { beforeEach, describe, expect, it } from 'vitest'
 import MotionContainer from './_MotionContainer.svelte'
 
@@ -182,6 +183,56 @@ describe('_MotionContainer SSR styles', () => {
         })
         expect(container.innerHTML).toContain('"duration":1200')
         expect(container.innerHTML).not.toContain('"duration":9000')
+    })
+
+    // Motion 15 renders initial opacity 0 as 0.001 (upstream
+    // `motion/__tests__/ssr.test.tsx` @ v15.0.0): browsers don't count content
+    // at opacity 0 as painted, so FCP/LCP would wait for the entrance.
+    describe('initial opacity 0 (Motion 15)', () => {
+        const styleOf = (props: Record<string, unknown>) => {
+            const { container } = render(MotionContainer as unknown as any, {
+                props: { tag: 'div', ...props }
+            })
+            return container.firstElementChild?.getAttribute('style') ?? ''
+        }
+
+        it('renders opacity 0 from initial as 0.001', () => {
+            expect(styleOf({ initial: { opacity: 0 }, animate: { opacity: 1 } })).toBe(
+                'opacity: 0.001;'
+            )
+        })
+
+        it('renders opacity 0 from an initial variant as 0.001', () => {
+            expect(
+                styleOf({
+                    initial: 'hidden',
+                    animate: 'visible',
+                    variants: { hidden: { opacity: 0 }, visible: { opacity: 1 } }
+                })
+            ).toBe('opacity: 0.001;')
+        })
+
+        it('keeps opacity 0 from style', () => {
+            expect(styleOf({ style: { opacity: 0 } })).toBe('opacity: 0;')
+        })
+
+        it('keeps opacity 0 from initial when style has a motion value', () => {
+            expect(
+                styleOf({
+                    initial: { opacity: 0 },
+                    animate: { opacity: 1 },
+                    style: { opacity: motionValue(0) }
+                })
+            ).toBe('opacity: 0;')
+        })
+
+        it('keeps opacity 0 from animate when initial is false', () => {
+            expect(styleOf({ initial: false, animate: { opacity: 0 } })).toBe('opacity: 0;')
+        })
+
+        it('keeps non-zero opacity from initial', () => {
+            expect(styleOf({ initial: { opacity: 0.5 } })).toBe('opacity: 0.5;')
+        })
     })
 
     // Upstream `render/dom/utils/filter-props.ts:32-39` @ v14.14.0: `fx`

@@ -1344,6 +1344,18 @@
         )
     )
 
+    /**
+     * Whether `style.opacity` is a MotionValue. Every `makeLatestValues` call
+     * here passes `buildMotionNodeProps(false)`, which omits `style`, so the
+     * scrape cannot see it; Motion 15's opacity-0 → 0.001 seed exempts it.
+     *
+     * @returns `true` when the `style` prop binds opacity to a MotionValue.
+     */
+    const hasStyleOpacityMotionValue = (): boolean =>
+        !!styleProp &&
+        typeof styleProp === 'object' &&
+        isMotionValue((styleProp as Record<string, unknown>).opacity)
+
     // The rest of the first-render visual state of a component that started
     // featureless: what `makeLatestValues` seeds from `initial` / `animate`
     // (upstream `useConstant(make)`, use-visual-state.ts:134-142). The no-node
@@ -1359,7 +1371,8 @@
                       buildPresenceContext(),
                       isSVGTag(String(tag))
                           ? scrapeSVGMotionValuesFromProps
-                          : scrapeHTMLMotionValuesFromProps
+                          : scrapeHTMLMotionValuesFromProps,
+                      { hasStyleOpacityMotionValue: hasStyleOpacityMotionValue() }
                   )
               )
             : undefined
@@ -1382,7 +1395,8 @@
                   buildPresenceContext(),
                   isSVGTag(String(tag))
                       ? scrapeSVGMotionValuesFromProps
-                      : scrapeHTMLMotionValuesFromProps
+                      : scrapeHTMLMotionValuesFromProps,
+                  { hasStyleOpacityMotionValue: hasStyleOpacityMotionValue() }
               )
 
     /**
@@ -1429,6 +1443,9 @@
                 // A late node starts from the first render, not the current
                 // props (see `featurelessLatestValues`).
                 latestValues: lateSeed,
+                // `props` has no `style`, so flag a MotionValue opacity for
+                // the opacity-0 → 0.001 seed exemption (Motion 15).
+                hasStyleOpacityMotionValue: hasStyleOpacityMotionValue(),
                 // plan 004: the PresenceChild adapter (null for direct
                 // AnimatePresence children, which use the clone path).
                 presenceContext: buildPresenceContext(),

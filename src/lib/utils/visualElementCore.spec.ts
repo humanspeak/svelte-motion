@@ -43,7 +43,8 @@ const latest = (props: MotionNodeOptions, context = {}) =>
 
 describe('makeLatestValues', () => {
     it('copies an object `initial` target', () => {
-        expect(latest({ initial: { opacity: 0, x: -20 } })).toEqual({ opacity: 0, x: -20 })
+        // Motion 15 renders initial opacity 0 as 0.001
+        expect(latest({ initial: { opacity: 0, x: -20 } })).toEqual({ opacity: 0.001, x: -20 })
     })
 
     it('takes keyframe index 0 from an `initial` keyframe array', () => {
@@ -71,7 +72,8 @@ describe('makeLatestValues', () => {
                 initial: 'hidden',
                 variants: { hidden: { opacity: 0, y: 10 }, visible: { opacity: 1, y: 0 } }
             })
-        ).toEqual({ opacity: 0, y: 10 })
+            // Motion 15 renders initial opacity 0 as 0.001
+        ).toEqual({ opacity: 0.001, y: 10 })
     })
 
     it('applies `transitionEnd` over the resolved target', () => {
@@ -80,7 +82,8 @@ describe('makeLatestValues', () => {
                 initial: 'hidden',
                 variants: { hidden: { opacity: 0, transitionEnd: { display: 'none' } } }
             })
-        ).toEqual({ opacity: 0, display: 'none' })
+            // Motion 15 renders initial opacity 0 as 0.001
+        ).toEqual({ opacity: 0.001, display: 'none' })
     })
 
     it('resolves a list of `initial` labels in order', () => {
@@ -89,7 +92,8 @@ describe('makeLatestValues', () => {
                 initial: ['a', 'b'],
                 variants: { a: { opacity: 0, x: 5 }, b: { x: 50 } }
             })
-        ).toEqual({ opacity: 0, x: 50 })
+            // Motion 15 renders initial opacity 0 as 0.001
+        ).toEqual({ opacity: 0.001, x: 50 })
     })
 
     it('skips a null keyframe value (wildcard) rather than writing null', () => {
@@ -113,7 +117,8 @@ describe('makeLatestValues', () => {
                     initial: 'hidden'
                 }
             )
-        ).toEqual({ opacity: 0 })
+            // Motion 15 renders initial opacity 0 as 0.001
+        ).toEqual({ opacity: 0.001 })
     })
 
     it('does NOT inherit the parent label when the node controls its own variants', () => {
@@ -138,6 +143,86 @@ describe('makeLatestValues', () => {
                 scrapeHTMLMotionValuesFromProps
             )
         ).toEqual({ opacity: 1 })
+    })
+
+    // Motion 15 renders initial opacity 0 as 0.001 (framer-motion
+    // `motion/utils/use-visual-state.ts` @ v15.0.0): browsers don't count
+    // content at opacity 0 as painted, so FCP/LCP would wait for the entrance.
+    describe('initial opacity 0 renders as 0.001 (Motion 15)', () => {
+        it('maps an `initial` opacity 0 with an `animate` to 0.001', () => {
+            expect(latest({ initial: { opacity: 0 }, animate: { opacity: 1 } })).toEqual({
+                opacity: 0.001
+            })
+        })
+
+        it('maps an `initial` opacity 0 with no `animate` to 0.001', () => {
+            expect(latest({ initial: { opacity: 0 } })).toEqual({ opacity: 0.001 })
+        })
+
+        it('maps a first keyframe of 0 to 0.001', () => {
+            expect(latest({ initial: { opacity: [0, 1] } })).toEqual({ opacity: 0.001 })
+        })
+
+        it('keeps 0 when `initial` is false (the blocked animation rests at 0)', () => {
+            expect(latest({ initial: false, animate: { opacity: 0 } })).toEqual({ opacity: 0 })
+        })
+
+        it('keeps 0 when the presence context blocks the initial animation', () => {
+            expect(
+                makeLatestValues(
+                    { animate: { opacity: 0 } },
+                    {},
+                    { initial: false } as never,
+                    scrapeHTMLMotionValuesFromProps
+                )
+            ).toEqual({ opacity: 0 })
+        })
+
+        it('keeps a non-zero opacity', () => {
+            expect(latest({ initial: { opacity: 0.5 } })).toEqual({ opacity: 0.5 })
+        })
+
+        it("keeps a string '0' (upstream checks `=== 0`)", () => {
+            expect(latest({ initial: { opacity: '0' } })).toEqual({ opacity: '0' })
+        })
+
+        it('keeps a `transitionEnd` opacity 0', () => {
+            expect(latest({ initial: { opacity: 0, transitionEnd: { opacity: 0 } } })).toEqual({
+                opacity: 0
+            })
+        })
+
+        it('maps only opacity, not other zero values', () => {
+            expect(latest({ initial: { opacity: 0, x: 0, scale: 0 } })).toEqual({
+                opacity: 0.001,
+                x: 0,
+                scale: 0
+            })
+        })
+
+        it('keeps 0 when a scraped style MotionValue drives opacity', () => {
+            expect(
+                latest({
+                    style: { opacity: motionValue(0) },
+                    initial: { opacity: 0 },
+                    animate: { opacity: 1 }
+                } as never)
+            ).toEqual({ opacity: 0 })
+        })
+
+        it('keeps 0 when the caller flags a style opacity MotionValue', () => {
+            // The component creates its node without `style`, so the scrape
+            // cannot see the MotionValue; the caller passes the fact in.
+            expect(
+                makeLatestValues(
+                    { initial: { opacity: 0 }, animate: { opacity: 1 } },
+                    {},
+                    null,
+                    scrapeHTMLMotionValuesFromProps,
+                    { hasStyleOpacityMotionValue: true }
+                )
+            ).toEqual({ opacity: 0 })
+        })
     })
 })
 
@@ -546,7 +631,8 @@ describe('createMotionVisualElement latestValues', () => {
         const derived = createMotionVisualElement({ props })
 
         expect(seeded.latestValues.opacity).toBe(0.3)
-        expect(derived.latestValues.opacity).toBe(0)
+        // Motion 15 renders initial opacity 0 as 0.001
+        expect(derived.latestValues.opacity).toBe(0.001)
     })
 })
 
@@ -863,6 +949,15 @@ describe('createMotionVisualElement', () => {
 
     it('seeds latestValues from the props', () => {
         const ve = createMotionVisualElement({ props: { initial: { opacity: 0 } } })
+        // Motion 15 renders initial opacity 0 as 0.001
+        expect(ve.latestValues).toEqual({ opacity: 0.001 })
+    })
+
+    it('forwards hasStyleOpacityMotionValue to the seed', () => {
+        const ve = createMotionVisualElement({
+            props: { initial: { opacity: 0 }, animate: { opacity: 1 } },
+            hasStyleOpacityMotionValue: true
+        })
         expect(ve.latestValues).toEqual({ opacity: 0 })
     })
 
