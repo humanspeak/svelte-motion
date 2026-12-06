@@ -377,6 +377,31 @@ describe('Reorder.Board', () => {
         await gesture.end()
     })
 
+    // Motion 15.0.0 (upstream 6f20d764b): a pointermove the old drag
+    // received during the handoff, but hadn't processed, isn't lost.
+    it('carries on from a move made while the item moves to another group', async () => {
+        await setup({ initial: { A: ['a', 'b'], B: ['c', 'd'] } })
+
+        const gesture = await drag(byId('a')).to(100, 10)
+
+        // Over B, then on another 30px once that frame has moved the item
+        // there but before Svelte renders the move. Svelte then renders it
+        // before the next frame processes that move.
+        pointer('pointermove', document.body, 250, 65)
+        vi.advanceTimersByTime(20)
+        pointer('pointermove', document.body, 280, 65)
+        await Promise.resolve()
+        await nextFrame()
+        await nextFrame()
+
+        // It follows that last move: its slot's centre is at 250, 75
+        const moved = byId('a')
+        expect(moved.closest('ul')).toBe(byId('B'))
+        expect(offset(moved)).toEqual({ x: 30, y: -10 })
+
+        await gesture.end()
+    })
+
     it('carries how the item looks into its new group', async () => {
         await setup({
             initial: { A: ['a'], B: ['b'] },

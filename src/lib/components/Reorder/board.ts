@@ -7,6 +7,7 @@
  */
 import {
     elementDragControls,
+    extractEventInfo,
     microtask,
     visualElementStore,
     type AnyResolvedKeyframe,
@@ -336,7 +337,9 @@ export function createBoard(getProps: () => BoardProps): ReorderBoardContextProp
 
         receive: (to, value, element, grab) => {
             const visualElement = visualElementStore.get(element)
-            const nextControls = visualElement && elementDragControls.get(visualElement)
+            // Svelte: typed, as motion-dom types `visualElementStore` as `WeakMap<any, any>`.
+            const nextControls: VisualElementDragControls | undefined =
+                visualElement && elementDragControls.get(visualElement)
 
             /**
              * React 19's Strict Mode remounts a new item, which resets its
@@ -375,9 +378,18 @@ export function createBoard(getProps: () => BoardProps): ReorderBoardContextProp
             if (!nextControls || !controls?.isDragging) return false
 
             /**
+             * End the item's drag in its previous group now. Measuring this
+             * commit flushes a frame, which would otherwise carry that drag
+             * on, moving the item it left and scrolling for it, from a
+             * pointermove that the drag carrying on here would then miss.
+             * (Motion 15.0.0 `Board.tsx` `createBoard` `receive`.)
+             */
+            const session = controls.panSession!
+            session.end()
+
+            /**
              * Once the commit that moved the item has been measured, and
-             * before it's drawn. Until then, the item's drag in its
-             * previous group waits.
+             * before it's drawn.
              */
             microtask.read(() => {
                 if (handoff !== latest) return
@@ -417,6 +429,15 @@ export function createBoard(getProps: () => BoardProps): ReorderBoardContextProp
                 if (isMoved) controls.cancel()
                 else controls.stop()
                 nextControls.start(latest.event as PointerEvent, { immediate: true })
+
+                /**
+                 * Then the latest pointermove, which its previous drag can
+                 * have received since and not processed. Otherwise it's the
+                 * event it carries on from, which this doesn't change.
+                 * (Motion 15.0.0 `Board.tsx`.)
+                 */
+                const move = session.lastMoveEvent!
+                nextControls.panSession?.handlePointerMove(move, extractEventInfo(move))
             })
 
             /**

@@ -138,6 +138,57 @@ test.describe('Reorder.Board', () => {
         await expect(drags(page)).toHaveText('1,1')
     })
 
+    // Motion 15.0.0 (upstream 6f20d764b): a pointermove made during the
+    // handoff to another group isn't lost.
+    test('carries on from a move made while the item moves to another group', async ({ page }) => {
+        const d = await centre(page, 'd')
+        const target = { x: d.x, y: d.y + 15 }
+        const moved = { x: d.x + 30, y: d.y + 25 }
+
+        const start = await centre(page, 'a')
+        await pointer(page, 'a', 'pointerdown', start)
+        await moveTo(page, start, { x: start.x + 10, y: start.y }, 2)
+        await page.waitForTimeout(400)
+
+        // Over "doing", then move again once that frame has moved the item
+        // there but before the move is committed
+        await page.evaluate(
+            ([target, moved]) => {
+                const move = ({ x, y }: { x: number; y: number }) =>
+                    document.body.dispatchEvent(
+                        new PointerEvent('pointermove', {
+                            clientX: x,
+                            clientY: y,
+                            isPrimary: true,
+                            bubbles: true,
+                            pointerId: 1,
+                            button: 0,
+                            buttons: 1,
+                            pointerType: 'mouse'
+                        })
+                    )
+                move(target)
+                requestAnimationFrame(() => move(moved))
+            },
+            [target, moved] as const
+        )
+
+        await expect(state(page)).toHaveText('todo:b,c doing:d,a,e done:')
+
+        // It follows that last move, rather than stopping where the move to
+        // "doing" began
+        await expect.poll(() => parentId(page, 'a')).toBe('doing')
+        await expect
+            .poll(async () => {
+                const { x, y } = await centre(page, 'a')
+                return Math.max(Math.abs(x - moved.x), Math.abs(y - moved.y))
+            })
+            .toBeLessThanOrEqual(3)
+
+        await pointer(page, 'body', 'pointerup', moved)
+        await expect(drags(page)).toHaveText('1,1')
+    })
+
     test('moves a grabbed item between groups with the arrow keys', async ({ page }) => {
         const key = (id: string, key: string) =>
             page.getByTestId(id).evaluate((element, key) => {
