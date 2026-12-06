@@ -219,7 +219,18 @@ export type SnapshotVelocitySource = {
     edgeVelocity?: (index: number) => number
     relativeTarget?: unknown
     relativeVelocity?: number[]
-    motionValue?: { getVelocity(): number }
+    /**
+     * The node's layout progress value, read through its last two frames as
+     * upstream's `updateSnapshot()` does (create-projection-node.ts:1235-1246
+     * @ v15.0.0). motion-dom types `prevFrameValue` as private, so callers
+     * hand the node over through a cast. Re-check these fields on each bump.
+     */
+    motionValue?: {
+        current: number
+        prevFrameValue?: number
+        updatedAt: number
+        prevUpdatedAt?: number
+    }
     options: {
         visualElement?: { getValue(key: string): { getVelocity(): number } | undefined }
     }
@@ -228,7 +239,7 @@ export type SnapshotVelocitySource = {
 /**
  * How fast a projection node is moving, in the shape motion-dom stores on a
  * snapshot. A port of `updateSnapshot()`'s velocity block
- * (create-projection-node.ts 1059-1091 @ v14.14.0) for the snapshots this
+ * (create-projection-node.ts 1206-1260 @ v15.0.0) for the snapshots this
  * adapter builds itself, which motion-dom's `updateSnapshot()` never sees.
  *
  * @param node The projection node the snapshot describes.
@@ -254,11 +265,20 @@ export const readSnapshotVelocity = (
     if (isRunning && node.relativeTarget) {
         result.relativeVelocity = node.relativeVelocity?.slice() || []
     }
-    const progress = (edges && node.motionValue?.getVelocity()) || 0
+    // Worked out from the value's last two frames, as its own getVelocity()
+    // reads 0 once the last frame is 30ms old, which a slow frame or a long
+    // flush before this snapshot can pass. NaN before its second frame. In
+    // progress (0-1000) per ms, which is edge px per second.
+    const value = node.motionValue
+    const progress =
+        (edges &&
+            value &&
+            (value.current - value.prevFrameValue!) / (value.updatedAt - value.prevUpdatedAt!)) ||
+        0
     const velocity = [0, 1, 2, 3, 4, 5].map(
         (i) =>
             (i < 4
-                ? edges && (node.edgeValues ? node.edgeVelocity!(i) : (-edges[i] * progress) / 1000)
+                ? edges && (node.edgeValues ? node.edgeVelocity!(i) : -edges[i] * progress)
                 : visualElement?.getValue(i < 5 ? 'x' : 'y')?.getVelocity()) || 0
     )
     if (velocity.some(Boolean)) result.velocity = velocity
@@ -1455,7 +1475,7 @@ export class MotionDomProjectionAdapter {
             latestValues: { ...projection.latestValues },
             source: projection.id
         }
-        // `updateSnapshot()` (1059-1091 @ v14.14.0) records the departing
+        // `updateSnapshot()` (1206-1260 @ v15.0.0) records the departing
         // lead's velocity, which `setAnimationOrigin` hands to a shared
         // layout animation (the throw).
         recordSnapshotVelocity(projection)
@@ -2783,7 +2803,7 @@ export class MotionDomProjectionAdapter {
      * This node's on-screen box and velocity, captured now, while the node is
      * mid a layout animation. Upstream's `willUpdate()` → `updateSnapshot()`
      * measures the element as painted, with its velocity, before anything
-     * else runs (create-projection-node.ts:1046-1091 @ v14.14.0); its
+     * else runs (create-projection-node.ts:931-1004, 1206-1260 @ v15.0.0); its
      * `update()` flushes the frame steps only afterwards, to measure the new
      * layout. A caller that flushes the frameloop before committing must call
      * this before the flush: the flush ticks the running animation to now,
