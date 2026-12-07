@@ -112,10 +112,12 @@ jobs:
             fail-fast: false
             matrix:
                 include:
-                    - shard: 1/2
-                      shard_name: 1-2
-                    - shard: 2/2
-                      shard_name: 2-2
+                    - shard: 1/3
+                      shard_name: 1-3
+                    - shard: 2/3
+                      shard_name: 2-3
+                    - shard: 3/3
+                      shard_name: 3-3
         steps:
             - name: Checkout
               uses: actions/checkout@v7 # zizmor: ignore[unpinned-uses]
@@ -141,8 +143,11 @@ jobs:
                   restore-keys: |
                       ${{ runner.os }}-playwright-
 
+            # Only the browsers playwright.config.ts runs. A bare install also
+            # pulls Firefox and WebKit, and on a slow runner that alone has
+            # eaten most of the job's timeout.
             - name: Install Playwright browsers
-              run: pnpm exec playwright install --with-deps
+              run: pnpm exec playwright install --with-deps chromium
 
             - name: Sanity check - list discovered tests
               run: pnpm exec playwright test --list | head -n 50 | cat

@@ -415,8 +415,9 @@ jobs:
             - name: Install dependencies
               run: pnpm install --filter . --prefer-offline --frozen-lockfile --ignore-scripts --config.engine-strict=false
 
+            # Only the browsers playwright.config.ts runs.
             - name: Install Playwright Browsers
-              run: pnpm exec playwright install --with-deps
+              run: pnpm exec playwright install --with-deps chromium
 
             - name: Run Playwright tests
               run: pnpm run test:e2e
