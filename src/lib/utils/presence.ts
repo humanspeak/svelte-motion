@@ -413,6 +413,42 @@ export const readAnimatedValues = (
     return values
 }
 
+/** Rotation keys `readTransformValue` reports in the 0–360 range. */
+const angleKeys = new Set(['rotate', 'rotateX', 'rotateY', 'rotateZ'])
+
+/**
+ * Move each rotation read from a computed matrix to its equivalent nearest a
+ * reference angle. A matrix only knows the angle modulo 360, and motion-dom
+ * reports it in 0–360 (`rebaseAngle`), so -0.5deg reads as 359.5deg; a
+ * re-entry animating from that would spin almost a full turn back to 0.
+ *
+ * @param values Values from `readAnimatedValues`; only numeric rotation keys change.
+ * @param references Keyframes to align to (a value, a unit string such as
+ *     `'-3deg'`, or a keyframe array, whose last entry is used). A key with
+ *     no numeric reference aligns to 0.
+ * @returns A copy of `values` with each rotation within 180deg of its reference.
+ * @example
+ * ```ts
+ * alignAngleValues({ rotate: 359.5 }, { rotate: -3 }) // { rotate: -0.5 }
+ * ```
+ */
+export const alignAngleValues = (
+    values: Record<string, string | number>,
+    references: Record<string, unknown>
+): Record<string, string | number> => {
+    const aligned = { ...values }
+    for (const [key, value] of Object.entries(values)) {
+        if (!angleKeys.has(key) || typeof value !== 'number') continue
+        const keyframe: unknown = Array.isArray(references[key])
+            ? (references[key] as unknown[]).at(-1)
+            : references[key]
+        const parsed = typeof keyframe === 'number' ? keyframe : Number.parseFloat(String(keyframe))
+        const reference = Number.isFinite(parsed) ? parsed : 0
+        aligned[key] = value + 360 * Math.round((reference - value) / 360)
+    }
+    return aligned
+}
+
 /**
  * A measured `popLayout` box in the same coordinate space used by Motion's
  * upstream `PopChild`.
@@ -2956,9 +2992,12 @@ export const createAnimatePresenceContext = (context: {
         const resolvedExit = (active.child.resolveExit?.(getCustom()) ?? active.child.exit) as
             Record<string, unknown> | undefined
         const keys = Object.keys(resolvedExit ?? {})
-        const from = readAnimatedValues(active.clone, keys)
+        // Rotations come back from the matrix modulo 360: align them to the
+        // authored exit target, and the pre-exit values to where the clone
+        // is, so the reversal turns the short way.
+        const from = alignAngleValues(readAnimatedValues(active.clone, keys), resolvedExit ?? {})
         // Not started yet: the clone still shows its pre-exit values.
-        const base = active.base ?? from
+        const base = active.base ? alignAngleValues(active.base, from) : from
 
         active.cancelled = true
         activeExits.delete(key)

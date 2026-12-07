@@ -120,6 +120,35 @@ test.describe('AnimatePresence owned child', () => {
         await expect(page.locator('[data-clone="true"]')).toHaveCount(0)
     })
 
+    test('a clone re-entry reverses a small tilt without spinning round', async ({ page }) => {
+        await gotoOwnedChild(page)
+        // Let the enter settle, then exit and re-enter mid-exit: the exit
+        // tilts to -3deg, so the re-entry catches it a fraction of a degree in.
+        await page.waitForTimeout(900)
+        await page.getByTestId('legacy-toggle').click()
+        await page.waitForTimeout(150)
+        await page.getByTestId('legacy-toggle').click()
+
+        // Every painted frame of the reversal, as a signed angle.
+        const angles = await page.evaluate(async () => {
+            const out: number[] = []
+            const start = performance.now()
+            while (performance.now() - start < 1100) {
+                await new Promise((resolve) => requestAnimationFrame(resolve))
+                for (const node of document.querySelectorAll('[data-testid="legacy-child"]')) {
+                    const match = getComputedStyle(node).transform.match(/matrix\(([^)]+)\)/)
+                    if (!match) continue
+                    const [a, b] = match[1].split(',').map(Number)
+                    out.push((Math.atan2(b, a) * 180) / Math.PI)
+                }
+            }
+            return out
+        })
+
+        expect(angles.length).toBeGreaterThan(0)
+        expect(Math.max(...angles.map(Math.abs))).toBeLessThanOrEqual(3.5)
+    })
+
     test('shows the clone and real-node mechanisms side by side', async ({ page }) => {
         await gotoOwnedChild(page)
         await page.getByTestId('compare-exit').click()

@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { markExiting } from './layout'
 import { MotionDomProjectionAdapter } from './motionDomProjection'
 import {
+    alignAngleValues,
     containsStatefulCloneContent,
     createAnimatePresenceContext,
     createPopLayoutPointCache,
@@ -1525,6 +1526,53 @@ describe('exit clone style freeze', () => {
         await Promise.resolve()
         await Promise.resolve()
         expect(onExitComplete).not.toHaveBeenCalled()
+    })
+
+    it('hands over a small negative rotation as negative, not near 360 (no spin back)', () => {
+        // -0.525deg: the computed matrix decomposes to 359.475deg (0..360).
+        const rad = (-0.525 * Math.PI) / 180
+        const matrix = `matrix(${Math.cos(rad)}, ${Math.sin(rad)}, ${-Math.sin(rad)}, ${Math.cos(rad)}, 0, -5)`
+        vi.spyOn(window, 'getComputedStyle').mockImplementation((target) =>
+            target === card
+                ? liveComputedStyle(card, cardValues)
+                : target.hasAttribute?.('data-clone')
+                  ? liveComputedStyle(target, { opacity: '0.83', transform: matrix })
+                  : mockComputedStyle(
+                        target === container
+                            ? { display: 'contents', position: 'static' }
+                            : { display: 'block', position: 'static' }
+                    )
+        )
+        const ctx = createAnimatePresenceContext({ mode: 'sync' })
+        ctx.registerChild('card', card, { opacity: 0, y: -32, rotate: -3 })
+        card.remove()
+        ctx.unregisterChild('card')
+
+        const handoff = ctx.takeExitHandoff('card')
+        expect(handoff?.from.rotate).toBeCloseTo(-0.525, 3)
+        expect(handoff?.from.y).toBeCloseTo(-5, 3)
+    })
+})
+
+describe('alignAngleValues', () => {
+    it('moves a read angle to its equivalent nearest the reference', () => {
+        expect(alignAngleValues({ rotate: 359.475 }, { rotate: -3 }).rotate).toBeCloseTo(-0.525)
+        expect(alignAngleValues({ rotate: 285 }, { rotate: 300 }).rotate).toBe(285)
+        expect(alignAngleValues({ rotateZ: 350 }, { rotateZ: -6 }).rotateZ).toBeCloseTo(-10)
+        expect(alignAngleValues({ rotateX: 200 }, { rotateX: 360 }).rotateX).toBe(200)
+    })
+
+    it('reads the last keyframe and unit strings, and defaults the reference to 0', () => {
+        expect(alignAngleValues({ rotate: 350 }, { rotate: [0, '-20deg'] }).rotate).toBeCloseTo(-10)
+        expect(alignAngleValues({ rotateY: 355 }, {}).rotateY).toBeCloseTo(-5)
+    })
+
+    it('leaves other keys and non-numeric values alone', () => {
+        expect(alignAngleValues({ x: 350, opacity: 0.5, rotate: 'none' }, { x: 0 })).toEqual({
+            x: 350,
+            opacity: 0.5,
+            rotate: 'none'
+        })
     })
 })
 
