@@ -39,13 +39,17 @@
     // ---- Live verdict (tester only) ----
     //
     // Upstream's thresholds: opacity never drops more than 0.02 between frames
-    // and never rises more than `dt / 2.4 s + 0.08`. Plus: 1 s after the box
-    // starts fading in it is at most 0.75 (a 0.6 s animation would be at 1).
-    // The sampler starts after hydration, so it misses the first frames.
+    // and never rises more than `dt / 2.4 s + 0.08`. Plus the average rate:
+    // the sampler starts after hydration, which in dev can be most of a second
+    // into the fade, so it judges how fast opacity rises from its first sample
+    // (at most 1.5x the 2.4 s rate; a 0.6 s fade is 4x), never an absolute
+    // opacity at a fixed time.
     onMount(() => {
         if (window.location.search.includes('@isPlaywright=true')) return
         const prev: Partial<Record<Box, [number, number]>> = {}
-        const startedAt: Partial<Record<Box, number>> = {}
+        // [time, opacity] at the sampler's first sample of the fade.
+        const startedAt: Partial<Record<Box, [number, number]>> = {}
+        const maxRate = 1.5 / OUT_DURATION
         let raf = 0
         const sample = () => {
             const now = performance.now()
@@ -68,18 +72,28 @@
                         reasons[box] = `jumped ${prevOpacity.toFixed(2)} → ${latest.toFixed(2)}`
                     }
                 }
-                if (latest > 0.01 && startedAt[box] === undefined) startedAt[box] = now
+                if (latest > 0.01 && latest < 1 && startedAt[box] === undefined) {
+                    startedAt[box] = [now, latest]
+                }
                 const start = startedAt[box]
-                if (verdicts[box] === 'waiting' && start !== undefined && now - start >= 1000) {
-                    if (latest > 0.75 && latest < 1) {
-                        verdicts[box] = 'bad'
-                        reasons[box] = `too fast: ${latest.toFixed(2)} after 1 s`
+                if (verdicts[box] === 'waiting' && start !== undefined) {
+                    const [startTime, startOpacity] = start
+                    const seconds = (now - startTime) / 1000
+                    const rate = (latest - startOpacity) / seconds
+                    // Judge once there is enough fade to time (or it finished).
+                    if ((seconds >= 1 || latest >= 1) && seconds >= 0.3) {
+                        if (rate > maxRate) {
+                            verdicts[box] = 'bad'
+                            reasons[box] = `too fast: ${(1 / rate).toFixed(1)} s for a full fade`
+                        } else if (latest >= 1 || seconds >= 1) {
+                            verdicts[box] = 'ok'
+                            reasons[box] = `smooth, ~${(1 / rate).toFixed(1)} s for a full fade`
+                        }
                     }
                 }
-                if (verdicts[box] === 'waiting' && latest >= 1) {
-                    const tooFast = start === undefined || now - start < 1000
-                    verdicts[box] = tooFast ? 'bad' : 'ok'
-                    reasons[box] = tooFast ? 'reached 1 in under 1 s' : 'smooth, ~2.4 s'
+                if (verdicts[box] === 'waiting' && latest >= 1 && start === undefined) {
+                    verdicts[box] = 'bad'
+                    reasons[box] = 'already at 1 when the sampler started'
                 }
                 prev[box] = [now, latest]
             }
