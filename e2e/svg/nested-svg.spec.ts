@@ -38,7 +38,7 @@ test.describe('nested motion.svg root-tag parity', () => {
         await page.goto(ROUTE)
         await page.waitForFunction(() => window.MotionIsMounted === true)
 
-        const svg = page.getByTestId('frozen-svg')
+        const svg = page.getByTestId('attr-svg')
         await expect(svg).toBeAttached()
 
         const readX = async () => parseFloat((await svg.getAttribute('x')) ?? '')
