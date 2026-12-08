@@ -128,7 +128,10 @@ test.describe('drag/disable-from-ondrag', () => {
          */
         expect(maxChildOffset).toBeLessThan(100)
 
-        // ...and stays there once it is.
+        // ...and stays there once it is. Released clear of the card: over it,
+        // the browser fires a click on it, and the page's onclick opens it
+        // again (upstream's page has the same onClick).
+        await page.mouse.move(1, 1)
         await page.mouse.up()
         await expectBoxToSettle(page, 1)
     })

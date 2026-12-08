@@ -214,15 +214,33 @@ test.describe('drag/settle-cancel', () => {
         const beforeRegrab = await readDragTranslate(page, '[data-testid="base-transform-card"]')
         expect(beforeRegrab.tx).toBeGreaterThan(40)
 
+        // The release spring is still moving the card during the round trips
+        // to the re-grab, so read where it was when the pointerdown landed
+        // (a capture listener runs before the drag's own handler).
+        await page.evaluate(() => {
+            const w = window as Window & { __txAtDown?: number }
+            const card = document.querySelector<HTMLElement>('[data-testid="base-transform-card"]')!
+            window.addEventListener(
+                'pointerdown',
+                () => {
+                    const match = card.style.transform.match(/translateX\((-?[0-9.]+)px\)/)
+                    w.__txAtDown = match ? Number.parseFloat(match[1]) : 0
+                },
+                { capture: true, once: true }
+            )
+        })
         await page.mouse.move(midCx, cy)
         await page.mouse.down()
         await page.evaluate(() => new Promise(requestAnimationFrame))
         const grabbed = await readDragTranslate(page, '[data-testid="base-transform-card"]')
+        const atDown = await page.evaluate(
+            () => (window as Window & { __txAtDown?: number }).__txAtDown!
+        )
         await page.waitForTimeout(120)
         const held = await readDragTranslate(page, '[data-testid="base-transform-card"]')
         await page.mouse.up()
 
-        expect(Math.abs(grabbed.tx - beforeRegrab.tx)).toBeLessThanOrEqual(8)
+        expect(Math.abs(grabbed.tx - atDown)).toBeLessThanOrEqual(8)
         expect(Math.abs(held.tx - grabbed.tx)).toBeLessThanOrEqual(8)
 
         // The authored base itself is still there: the tilt never dropped, and
