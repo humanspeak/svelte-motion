@@ -4,22 +4,28 @@ test.describe('SVG pathLength Animation', () => {
     test('animates pathLength 0→1 with normalized dash attributes and no flash', async ({
         page
     }) => {
-        await page.goto('/tests/motion/svg-path-length')
+        const url = '/tests/motion/svg-path-length'
+        // The first frame is the server-rendered markup: read it there, before
+        // any script runs, instead of racing the 2s draw that starts on
+        // hydration (a slow runner is already 15%+ in by the first read).
+        const html = await (await page.request.get(url)).text()
+        const ssrPath = html.match(/<path\b[^>]*data-testid="animated-path"[^>]*>/)?.[0]
+        expect(ssrPath, 'the path is server rendered').toBeTruthy()
+        const ssrAttr = (name: string) =>
+            // Case-insensitive: Svelte serialises `pathLength` as `pathlength`,
+            // which the HTML parser restores for SVG.
+            ssrPath!.match(new RegExp(`\\s${name}="([^"]*)"`, 'i'))?.[1] ?? null
+        expect(ssrAttr('pathLength'), 'pathLength="1" on first paint').toBe('1')
+        const initialAttrDash = ssrAttr('stroke-dasharray')
+        expect(initialAttrDash, 'initial stroke-dasharray attribute should be emitted').toBeTruthy()
+        const initVals = initialAttrDash!.split(/[\s,]+/).map((v) => parseFloat(v))
+        // Nothing drawn yet, and dash + gap sum to the normalised length.
+        expect(initVals[0], 'initial first dash value should be ~0').toBeLessThan(0.01)
+        expect(Math.abs(initVals[0] + initVals[1] - 1)).toBeLessThan(0.01)
 
+        await page.goto(url)
         const path = page.getByTestId('animated-path')
         await expect(path).toBeVisible()
-
-        // Immediately verify attributes before animation progresses
-        const initialAttrDash = await path.getAttribute('stroke-dasharray')
-        expect(initialAttrDash, 'initial stroke-dasharray attribute should be emitted').toBeTruthy()
-        if (initialAttrDash) {
-            const initVals = initialAttrDash.split(/[\s,]+/).map((v) => parseFloat(v))
-            // Be tolerant to renderer rounding; allow up to 0.15
-            expect(initVals[0] < 0.15, 'initial first dash value should be small (~0)').toBe(true)
-        }
-
-        // Small delay to allow animation to start
-        await page.waitForTimeout(60)
 
         /**
          * pathLength animation should be implemented by Motion library using:
@@ -65,29 +71,6 @@ test.describe('SVG pathLength Animation', () => {
                 message: 'stroke-dasharray attribute should be present on initial paint',
                 timeout: 1000
             })
-            .toBe(true)
-
-        // Initially, stroke-dasharray should represent ~0% drawn (approximately "0 1")
-        await expect
-            .poll(
-                async () => {
-                    const dasharray = await getStrokeDasharray()
-                    if (dasharray === 'none') return false
-                    const values = dasharray
-                        .trim()
-                        .split(/[\s,]+/)
-                        .map((v) => parseFloat(v))
-                        .filter((n) => Number.isFinite(n))
-                    if (values.length < 2) return false
-                    // Be tolerant across environments: the dash is still short, and
-                    // dash + gap sum to the normalised length (gap = 1 - pathLength).
-                    return values[0] < 0.2 && Math.abs(values[0] + values[1] - 1) < 0.01
-                },
-                {
-                    message: 'stroke-dasharray should start near "0 1"',
-                    timeout: 4000
-                }
-            )
             .toBe(true)
 
         // Without a pathOffset, no stroke-dashoffset attribute is written at all
