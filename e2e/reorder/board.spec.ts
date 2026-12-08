@@ -21,6 +21,25 @@ interface Point {
     y: number
 }
 
+/**
+ * Wait for a keyboard-grabbed card to finish growing to its whileDrag scale
+ * (1.2, 0.2s).
+ *
+ * ArrowRight puts the card in the slot under its centre, which ties exactly
+ * with the centre of the card beside it (upstream `Board.tsx` `isBefore`,
+ * `<=`). Mid-scale, Firefox (and now and then Chromium) reports that centre
+ * 1/120px either side, so the card can land a slot lower. Upstream's
+ * Cypress test sends ArrowRight a command later, usually before the scale
+ * has moved; settled, the tie is exact every time.
+ *
+ * @param page The board page.
+ * @param id The grabbed card's test id.
+ */
+const grabbed = (page: Page, id: string) =>
+    expect
+        .poll(() => page.getByTestId(id).evaluate((el) => el.getBoundingClientRect().height))
+        .toBeCloseTo(60, 2)
+
 const pointer = (page: Page, target: string, type: string, { x, y }: Point) =>
     page.evaluate(
         ([target, type, x, y]) => {
@@ -203,6 +222,7 @@ test.describe('Reorder.Board', () => {
 
         await page.getByTestId('b').evaluate((element) => (element as HTMLElement).focus())
         await key('b', ' ')
+        await grabbed(page, 'b')
         await key('b', 'ArrowRight')
         await expect(state(page)).toHaveText('todo:a,c doing:d,b,e done:')
 
@@ -226,6 +246,7 @@ test.describe('Reorder.Board', () => {
     }) => {
         await page.getByTestId('a').focus()
         await page.keyboard.press(' ')
+        await grabbed(page, 'a')
         await page.keyboard.press('ArrowRight')
         await expect(state(page)).toHaveText('todo:b,c doing:a,d,e done:')
         await expect.poll(() => parentId(page, 'a')).toBe('doing')
