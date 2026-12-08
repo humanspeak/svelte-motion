@@ -1,5 +1,6 @@
 import {
     animateVisualElement,
+    cancelFrame,
     frame,
     measurePageBox,
     measureViewportBox,
@@ -1598,6 +1599,41 @@ describe('MotionDomProjectionAdapter.commitGroup', () => {
 
     it('is a no-op for an unknown or empty group', () => {
         expect(() => MotionDomProjectionAdapter.commitGroup(nodeGroup())).not.toThrow()
+    })
+
+    it('draws a mid-animation member again after the re-commit, even in the same clock tick as its last render', async () => {
+        const group = nodeGroup()
+        const b = new MotionDomProjectionAdapter({ group })
+        b.updateOptions({ layout: true, transition: { duration: 10, ease: 'linear' } })
+        const bElement = mount(b, 200)
+        // A sibling exit freed space above b: b glides up from its old slot.
+        place(bElement, 120)
+        b.commitObservedLayoutChange({ left: 10, top: 200, width: 100, height: 50 })
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+        expect(b.isAnimating()).toBe(true)
+        expect(bElement.style.transform).toContain('translate')
+
+        // Firefox rounds performance.now() to the millisecond, so the frame
+        // that just drew b and the LayoutGroup re-commit that follows it in
+        // the same frame often read the same time. motion-dom drops a
+        // render scheduled at the same time as the last one.
+        const now = vi.spyOn(performance, 'now').mockReturnValue(performance.now())
+        try {
+            // The frame draws b at time T...
+            b.visualElement.scheduleRender()
+            cancelFrame(b.visualElement.render)
+            b.visualElement.render()
+            // ...then, in the same frame and the same tick, the re-commit.
+            MotionDomProjectionAdapter.commitGroup(group)
+            for (let i = 0; i < 5; i++) await Promise.resolve()
+
+            // The update reset b's transform to measure it; it must be drawn
+            // again before paint, not left at its layout box.
+            expect(bElement.style.transform).toContain('translate')
+        } finally {
+            now.mockRestore()
+            b.unmount()
+        }
     })
 })
 

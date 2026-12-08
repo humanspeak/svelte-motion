@@ -2463,7 +2463,21 @@ export class MotionDomProjectionAdapter {
         root?.startUpdate()
         // Seeds every OTHER member, then this one from the same source.
         const seeded = member.seedCachedSnapshotsForGroup() + member.seedOwnOnScreenSnapshot()
-        if (seeded > 0) root?.didUpdate()
+        if (seeded === 0) return
+        root?.didUpdate()
+        // The update resets each member's transform to measure it and then
+        // relies on `scheduleRender()` to draw it again in the same flush.
+        // That call is dropped when it reads the same time as the member's
+        // last render. This commit runs in `frame.postRender`, right after
+        // the frame's render, and Firefox rounds `performance.now()` to the
+        // millisecond, so it often does: the member was painted at its
+        // layout box for a frame. Draw every member again once the update
+        // has run, still before paint.
+        microtask.postRender(() => {
+            for (const candidate of members) {
+                if (candidate.element) candidate.visualElement.render()
+            }
+        })
     }
 
     /**
