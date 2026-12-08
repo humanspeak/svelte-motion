@@ -5,6 +5,8 @@ import {
     getSVGRender,
     isMotionValue,
     isSVGStyle,
+    numberValueTypes,
+    px,
     transformProps,
     type MotionValue
 } from 'motion-dom'
@@ -30,6 +32,52 @@ export const SVG_CSS_STYLE_PROPERTIES = new Set([
     'offsetRotate',
     'offsetAnchor'
 ])
+
+/**
+ * SVG lengths that are CSS properties, so Motion 15 writes them as inline
+ * styles, but that have no unit in motion-dom's `numberValueTypes`.
+ */
+export const SVG_LENGTH_STYLE_KEYS = ['cx', 'cy', 'r', 'rx', 'ry'] as const
+
+/**
+ * Whether `key` is one of {@link SVG_LENGTH_STYLE_KEYS}.
+ *
+ * @param {string} key The latest-value key.
+ * @returns {boolean} True for `cx`, `cy`, `r`, `rx` and `ry`.
+ */
+const isSVGLengthStyleKey = (key: string): boolean =>
+    (SVG_LENGTH_STYLE_KEYS as readonly string[]).includes(key)
+
+/**
+ * Gives `cx`, `cy`, `r`, `rx` and `ry` a `px` unit in motion-dom's
+ * `numberValueTypes`, the table every SVG writer reads its default unit from.
+ *
+ * Local fix for an upstream bug (Motion 15.0.0–15.0.2). Motion 15 writes these
+ * values as inline styles without a unit (`style.cx = "60"`;
+ * `effects/style/index.ts` `styleValue`). Chromium accepts a unitless SVG
+ * length in CSS. Firefox drops it, so the element never moves. `width` and
+ * `height` already map to `px` upstream; this adds the five SVG lengths the
+ * same way.
+ *
+ * Called where a node is made to write SVG values (the SVG VisualElement and
+ * `svgEffect`), not from `buildSVGFirstRenderProps`: a server render then
+ * writes upstream's unitless attributes (`cx="100"`), which every browser
+ * accepts. A first render on the client after a node exists writes
+ * `cx="100px"`, which is just as valid. It's a call rather than a
+ * side-effect-only import, which could be tree-shaken: the package declares
+ * only CSS as having side effects.
+ *
+ * Idempotent, and it never replaces a type upstream defines, so it becomes a
+ * no-op once Motion maps these keys itself.
+ *
+ * @returns {void}
+ * @example
+ * ensureSVGLengthUnits()
+ * numberValueTypes.cx // px
+ */
+export const ensureSVGLengthUnits = (): void => {
+    for (const key of SVG_LENGTH_STYLE_KEYS) numberValueTypes[key] ??= px
+}
 
 /**
  * Whether Motion 15 writes `key` to an SVG element as an inline STYLE rather
@@ -210,7 +258,12 @@ export const buildSVGFirstRenderProps = (
     const attrs: Record<string, string> = {}
     for (const [name, value] of Object.entries(visual.attrs)) {
         if (value === null || value === undefined) continue
-        attrs[camelCaseAttributes.has(name) ? name : camelToDash(name)] = String(value)
+        const latest = latestValues[name]
+        // An attribute takes a unitless length. Write it as upstream does,
+        // whether or not `ensureSVGLengthUnits` has run, so the client's
+        // first render matches the server's.
+        attrs[camelCaseAttributes.has(name) ? name : camelToDash(name)] =
+            isSVGLengthStyleKey(name) && typeof latest === 'number' ? String(latest) : String(value)
     }
 
     // `buildVisualProps`'s style inherits a `setProperty` from its prototype;

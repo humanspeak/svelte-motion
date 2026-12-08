@@ -5,6 +5,7 @@ import { camelCaseAttributes, camelToDash, motionValue } from 'motion-dom'
 import { describe, expect, it } from 'vitest'
 import {
     buildSVGFirstRenderProps,
+    ensureSVGLengthUnits,
     extractSVGMotionValueAttributes,
     isSVGMotionValueAttribute,
     isSVGStyleKey,
@@ -307,6 +308,19 @@ const renderTag = (
 }
 
 describe('buildSVGFirstRenderProps', () => {
+    it('keeps SVG lengths unitless as attributes once their px style unit is installed', () => {
+        // The SVG VisualElement installs px units for cx/cy/r/rx/ry (for
+        // Firefox, which drops a unitless length in CSS) before the client's
+        // first render. The attributes must still match the server's, which
+        // writes upstream's unitless `cx="100"`.
+        ensureSVGLengthUnits()
+        const { attrs } = buildSVGFirstRenderProps(
+            { cx: 100, cy: 50, r: 5, rx: 6, ry: 7 },
+            'ellipse'
+        )
+        expect(attrs).toMatchObject({ cx: '100', cy: '50', r: '5', rx: '6', ry: '7' })
+    })
+
     describe('upstream SSR goldens (framer-motion ssr.test.tsx "correctly renders SVG" @ v15.0.0)', () => {
         it('renders a circle with attribute values, path dashes and a fill-box transform', () => {
             // <motion.circle cx={motionValue(100)} initial={{ strokeWidth: 10 }}

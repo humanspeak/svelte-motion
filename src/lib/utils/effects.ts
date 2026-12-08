@@ -11,6 +11,7 @@ import {
     type EffectTest,
     type ElementOrSelector
 } from 'motion-dom'
+import { ensureSVGLengthUnits } from './svg.js'
 import type { AnyMotionValue } from './transform.svelte.js'
 
 /**
@@ -160,8 +161,9 @@ export const propEffect = propEffectCore as typeof propEffectCore &
 
 /**
  * Bind motion values to SVG attributes (with SVG-specific handling).
- * Identical to motion's `svgEffect` at runtime, re-typed to accept
- * augmented values.
+ * Motion's `svgEffect`, re-typed to accept augmented values. It first gives
+ * `cx`, `cy`, `r`, `rx` and `ry` a `px` unit so Firefox applies them (see
+ * {@link ensureSVGLengthUnits}).
  *
  * @param subject SVG element(s) or a CSS selector.
  * @param values Map of attribute names to motion values.
@@ -171,4 +173,10 @@ export const propEffect = propEffectCore as typeof propEffectCore &
  * svgEffect(path, { pathLength: progress })
  * ```
  */
-export const svgEffect: ElementEffect = svgEffectCore as ElementEffect
+export const svgEffect: ElementEffect = Object.assign(
+    (subject: ElementOrSelector, values: EffectValues): VoidFunction => {
+        ensureSVGLengthUnits()
+        return svgEffectCore(subject, values as Parameters<typeof svgEffectCore>[1])
+    },
+    svgEffectCore
+)

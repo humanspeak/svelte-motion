@@ -147,4 +147,28 @@ describe('utils/effects - svgEffect routing (Motion 13.5.1)', () => {
         expect(rect.getAttribute('x')).toBe('5px')
         stop()
     })
+    it('writes cx, cy, r, rx and ry as px styles, which Firefox applies', () => {
+        // Motion 15 writes these unitless (`style.cx = "60"`); Firefox and
+        // jsdom drop that, Chromium accepts it.
+        const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle')
+        const cx = motionValue(40)
+        const stop = svgEffect(circle, {
+            cx,
+            cy: motionValue(30),
+            r: motionValue(5),
+            rx: motionValue(6),
+            ry: motionValue(7)
+        })
+        flushFrames()
+        expect(circle.style.cx).toBe('40px')
+        expect(circle.style.cy).toBe('30px')
+        expect(circle.style.r).toBe('5px')
+        expect(circle.style.rx).toBe('6px')
+        expect(circle.style.ry).toBe('7px')
+
+        cx.set(60)
+        flushFrames()
+        expect(circle.style.cx).toBe('60px')
+        stop()
+    })
 })

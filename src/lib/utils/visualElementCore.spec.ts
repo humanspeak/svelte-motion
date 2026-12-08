@@ -1104,8 +1104,8 @@ describe('SVG motion-value attribute routing', () => {
     })
 
     it('renders a bound value with a CSS property as an inline style, and tracks later changes', () => {
-        // `fill` rather than `cx`: jsdom's style knows both, but rejects a
-        // unitless `cx` that a browser's SVG parsing accepts.
+        // `fill` keeps this test about routing; the unit on `cx` has its own
+        // test below.
         const fill = motionValue('red')
         const ve = createMotionVisualElement({
             props: { fill } as unknown as MotionNodeOptions,
@@ -1125,6 +1125,42 @@ describe('SVG motion-value attribute routing', () => {
         expect(path.style.fill).toBe('blue')
 
         ve.unmount()
+    })
+
+    it('writes SVG geometry styles (cx, cy, r, rx, ry) with a px unit', () => {
+        // Motion 15 writes `cx: 40` as `style.cx = "40"`. Firefox (and jsdom)
+        // drop a unitless length, so the circle stays where it was; Chromium
+        // accepts it. `cx`, `cy`, `r`, `rx` and `ry` are the SVG lengths that
+        // are CSS properties and have no unit in `numberValueTypes`.
+        const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle')
+        svg.appendChild(circle)
+        const values = {
+            cx: motionValue(40),
+            cy: motionValue(30),
+            r: motionValue(5),
+            rx: motionValue(6),
+            ry: motionValue(7)
+        }
+        const ve = createMotionVisualElement({
+            props: values as unknown as MotionNodeOptions,
+            isSVG: true
+        })
+        ve.mount(circle)
+        ve.update(values as unknown as MotionNodeOptions, null)
+        ve.render()
+
+        expect(circle.style.cx).toBe('40px')
+        expect(circle.style.cy).toBe('30px')
+        expect(circle.style.r).toBe('5px')
+        expect(circle.style.rx).toBe('6px')
+        expect(circle.style.ry).toBe('7px')
+
+        values.cx.set(60)
+        ve.render()
+        expect(circle.style.cx).toBe('60px')
+
+        ve.unmount()
+        visualElementStore.delete(circle)
     })
 
     it('renders a bound value with no CSS property as an attribute', () => {
