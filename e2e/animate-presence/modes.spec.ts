@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { recordFrames } from '../_helpers/paintedFrames'
 
 const gotoModes = async (page: Page) => {
     await page.goto('/tests/animate-presence/modes?@isPlaywright=true')
@@ -124,21 +125,30 @@ test.describe('AnimatePresence modes', () => {
         await switchButton.click()
         await expect(page.getByTestId('flow-middle-sync')).toHaveCount(0, { timeout: 2000 })
         const collapsedRightBox = await syncRight.boundingBox()
-
-        await switchButton.click()
-        const enteringStartRightBox = await syncRight.boundingBox()
-        const syncMiddle = page.getByTestId('flow-middle-sync')
-        await expect(syncMiddle).toBeVisible({ timeout: 2000 })
-        await expect
-            .poll(async () => await readX(syncRight), framePoll)
-            .toBeGreaterThan(collapsedRightBox!.x + 8)
-        const enteringMovingRightBox = await syncRight.boundingBox()
-
         expect(collapsedRightBox).not.toBeNull()
-        expect(enteringStartRightBox).not.toBeNull()
-        expect(enteringMovingRightBox).not.toBeNull()
         expect(collapsedRightBox!.x).toBeLessThan(expandedRightBox!.x - 8)
-        expect(enteringStartRightBox!.x).toBeLessThan(expandedRightBox!.x - 8)
-        expect(enteringMovingRightBox!.x).toBeGreaterThan(collapsedRightBox!.x + 8)
+
+        // Read RIGHT on every frame from the click on. A box read after
+        // click() resolves can land after the whole slide: in Firefox the
+        // click takes 400-500 ms to resolve, longer than the animation.
+        const frames = await recordFrames(
+            page,
+            () => switchButton.click(),
+            1000,
+            [],
+            ['[data-testid="flow-middle-sync"]', '[data-testid="flow-right-sync"]']
+        )
+        const entering = frames.filter((frame) => frame.counts[0] > 0 && frame.rects[1])
+        const rightX = entering.map((frame) => frame.rects[1]!.left)
+
+        expect(rightX.length).toBeGreaterThan(0)
+        // The frame MID comes back in still paints RIGHT in its collapsed slot...
+        expect(rightX[0]).toBeLessThan(collapsedRightBox!.x + layoutDeltaTolerance)
+        // ...then RIGHT slides through the space between, rather than jumping...
+        expect(
+            rightX.some((x) => x > collapsedRightBox!.x + 8 && x < expandedRightBox!.x - 8)
+        ).toBe(true)
+        // ...and settles in its expanded slot.
+        expect(rightX.at(-1)!).toBeGreaterThan(expandedRightBox!.x - layoutDeltaTolerance)
     })
 })
