@@ -72,7 +72,13 @@ test.describe('AnimatePresence exit animation', () => {
             { timeout: 5000 }
         )
 
-        const boxRect = await box.evaluate((el) => el.getBoundingClientRect())
+        // Layout size, unaffected by transforms: the exit scales the clone
+        // down from its first frame, so its painted rect shrinks depending on
+        // how late the read lands. "Preserved shape" is the clone's own box.
+        const boxRect = await box.evaluate((el) => {
+            const { offsetWidth: width, offsetHeight: height } = el as HTMLElement
+            return { width, height }
+        })
         const boxStyles = await box.evaluate((el) => {
             const cs = getComputedStyle(el as HTMLElement)
             return {
@@ -91,20 +97,14 @@ test.describe('AnimatePresence exit animation', () => {
             timeout: 2000
         })
 
-        // Capture clone properties as soon as it appears (before it animates out)
+        // Capture clone properties as soon as it appears
         const cloneData = await page.evaluate(() => {
             const clone = document.querySelector<HTMLElement>('[data-clone="true"]')
             if (!clone) return null
 
-            const rect = clone.getBoundingClientRect()
             const cs = getComputedStyle(clone)
             return {
-                rect: {
-                    width: rect.width,
-                    height: rect.height,
-                    top: rect.top,
-                    left: rect.left
-                },
+                rect: { width: clone.offsetWidth, height: clone.offsetHeight },
                 styles: {
                     borderRadius: cs.borderRadius,
                     clipPath: cs.clipPath,

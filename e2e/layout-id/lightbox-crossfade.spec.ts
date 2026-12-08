@@ -145,7 +145,7 @@ test('Closing: the lightbox is held while the gallery item animates home, then r
     await page.locator('#item-child').click()
     await page.waitForTimeout(1300)
 
-    const { frames, hits } = await recordPainted(
+    const { frames, hits, clickedAt } = await recordPainted(
         page,
         () => page.locator('#overlay').click(),
         900,
@@ -153,7 +153,8 @@ test('Closing: the lightbox is held while the gallery item animates home, then r
         ['#parent', '#item-parent']
     )
     expect(frames.length).toBeGreaterThan(0)
-    const judged = hits.filter((hit) => hit.t >= 50 && hit.t <= 850)
+    // Timed from when the click landed, not when it was sent (slow runners).
+    const judged = hits.filter((hit) => hit.t - clickedAt >= 50 && hit.t - clickedAt <= 850)
     expect(judged.length).toBeGreaterThan(20)
     const widths: number[] = []
     for (const hit of judged) {

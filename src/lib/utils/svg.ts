@@ -52,7 +52,8 @@ const isSVGLengthStyleKey = (key: string): boolean =>
  * Gives `cx`, `cy`, `r`, `rx` and `ry` a `px` unit in motion-dom's
  * `numberValueTypes`, the table every SVG writer reads its default unit from.
  *
- * Local fix for an upstream bug (Motion 15.0.0–15.0.2). Motion 15 writes these
+ * Local fix for an upstream bug (Motion 15.0.0–15.0.2,
+ * https://github.com/motiondivision/motion/issues/4159). Motion 15 writes these
  * values as inline styles without a unit (`style.cx = "60"`;
  * `effects/style/index.ts` `styleValue`). Chromium accepts a unitless SVG
  * length in CSS. Firefox drops it, so the element never moves. `width` and

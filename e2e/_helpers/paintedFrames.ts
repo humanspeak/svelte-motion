@@ -68,6 +68,13 @@ export interface HitFrame {
 export interface PaintedRecording {
     frames: PaintedFrame[]
     hits: HitFrame[]
+    /**
+     * When the first `click` event reached the page, in ms since the action
+     * started, or `0` when the action fired no click. On a slow runner a
+     * click lands well after `page.click()` is called, so judge windows that
+     * start "N ms after the click" from here rather than from `0`.
+     */
+    clickedAt: number
 }
 
 type ScreencastFrame = { data: string; metadata: { deviceWidth: number; timestamp?: number } }
@@ -142,7 +149,7 @@ export async function recordPainted(
         maxWidth: viewport.width,
         maxHeight: viewport.height
     })
-    const { start, hits } = await recordHits(page, action, ms, probes, selectors)
+    const { start, hits, clickedAt } = await recordHits(page, action, ms, probes, selectors)
     await cdp.send('Page.stopScreencast')
     await cdp.detach()
     shots.sort((a, b) => (a.metadata.timestamp ?? 0) - (b.metadata.timestamp ?? 0))
@@ -154,7 +161,8 @@ export async function recordPainted(
                 deviceWidth: shot.metadata.deviceWidth
             }))
             .filter((frame) => frame.t >= 0),
-        hits: relativeHits(hits, start)
+        hits: relativeHits(hits, start),
+        clickedAt: clickedAt === null ? 0 : Math.max(0, clickedAt - start)
     }
 }
 
@@ -167,7 +175,8 @@ export async function recordPainted(
  * @param ms How long to keep sampling after `action` resolves.
  * @param probes Points hit-tested on every rAF.
  * @param selectors Elements read on every rAF.
- * @returns The epoch ms `action` was called at, and every sampled frame.
+ * @returns The epoch ms `action` was called at, every sampled frame, and the
+ *   epoch ms the first `click` event reached the page (`null` if none did).
  */
 const recordHits = async (
     page: Page,
@@ -175,13 +184,21 @@ const recordHits = async (
     ms: number,
     probes: Probe[],
     selectors: string[]
-): Promise<{ start: number; hits: HitFrame[] }> => {
+): Promise<{ start: number; hits: HitFrame[]; clickedAt: number | null }> => {
     await page.evaluate(
         ({ probes, selectors }) => {
-            type W = Window & { __painted?: { stop: boolean; hits: unknown[] } }
+            type W = Window & {
+                __painted?: { stop: boolean; hits: unknown[]; clickedAt: number | null }
+            }
             const w = window as W
-            const state = { stop: false, hits: [] as unknown[] }
+            const state = { stop: false, hits: [] as unknown[], clickedAt: null as number | null }
             w.__painted = state
+            // Captured before any app handler runs, so it marks the moment
+            // the click landed, not when Playwright was asked to click.
+            const onClick = () => {
+                state.clickedAt ??= performance.timeOrigin + performance.now()
+            }
+            window.addEventListener('click', onClick, { capture: true })
             const idOf = (element: Element | null) => element?.closest('[id]')?.id ?? ''
             // A selector probe is resolved every frame, at its element's
             // current (painted) centre; a missing element hits nothing.
@@ -233,6 +250,7 @@ const recordHits = async (
                 if (state.stop) {
                     observer.disconnect()
                     sentinel.remove()
+                    window.removeEventListener('click', onClick, { capture: true })
                     return
                 }
                 wide = !wide
@@ -246,13 +264,15 @@ const recordHits = async (
     const start = await page.evaluate(() => performance.timeOrigin + performance.now())
     await action()
     await page.waitForTimeout(ms)
-    const hits = await page.evaluate(() => {
-        type W = Window & { __painted?: { stop: boolean; hits: unknown[] } }
+    const { hits, clickedAt } = await page.evaluate(() => {
+        type W = Window & {
+            __painted?: { stop: boolean; hits: unknown[]; clickedAt: number | null }
+        }
         const state = (window as W).__painted!
         state.stop = true
-        return state.hits as HitFrame[]
+        return { hits: state.hits as HitFrame[], clickedAt: state.clickedAt }
     })
-    return { start, hits }
+    return { start, hits, clickedAt }
 }
 
 /**
