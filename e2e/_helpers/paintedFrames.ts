@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test'
+import { openCdpSession } from './cdp'
 
 /**
  * Painted-frame recording for crossfade and follow checks (plan 012).
@@ -72,6 +73,40 @@ export interface PaintedRecording {
 type ScreencastFrame = { data: string; metadata: { deviceWidth: number; timestamp?: number } }
 
 /**
+ * Run `action` under a per-rAF hit-test loop, without a screencast.
+ *
+ * Unlike {@link recordPainted} this needs no CDP, so it runs in every browser.
+ * Each frame is sampled after its `requestAnimationFrame` callbacks and
+ * before paint, so the rects are what that frame painted. Use it to check
+ * where an element was on the frames right after an action, instead of
+ * reading its box once the action's promise resolves: in Firefox,
+ * Playwright's `click()` can take several hundred ms to resolve, by which
+ * time a short animation is over.
+ *
+ * @param page The page to record.
+ * @param action What to do once recording has started (e.g. a click).
+ * @param ms How long to keep recording after `action` resolves.
+ * @param probes Points hit-tested on every rAF.
+ * @param selectors Elements whose rect and match count are read on every rAF.
+ * @returns Every rAF frame from the action on, timed in ms since it started.
+ * @example
+ * ```ts
+ * const hits = await recordFrames(page, () => button.click(), 600, [], ['#card'])
+ * const firstX = hits[0].rects[0]?.left
+ * ```
+ */
+export const recordFrames = async (
+    page: Page,
+    action: () => Promise<unknown>,
+    ms: number,
+    probes: Probe[] = [],
+    selectors: string[] = []
+): Promise<HitFrame[]> => {
+    const { start, hits } = await recordHits(page, action, ms, probes, selectors)
+    return relativeHits(hits, start)
+}
+
+/**
  * Run `action` under a CDP screencast plus a per-rAF hit-test loop.
  *
  * @param page The page to record.
@@ -94,7 +129,7 @@ export async function recordPainted(
     probes: Probe[] = [],
     selectors: string[] = []
 ): Promise<PaintedRecording> {
-    const cdp = await page.context().newCDPSession(page)
+    const cdp = await openCdpSession(page, 'Painted-frame capture')
     const shots: ScreencastFrame[] = []
     cdp.on('Page.screencastFrame', (event) => {
         shots.push({ data: event.data, metadata: event.metadata })
@@ -107,6 +142,40 @@ export async function recordPainted(
         maxWidth: viewport.width,
         maxHeight: viewport.height
     })
+    const { start, hits } = await recordHits(page, action, ms, probes, selectors)
+    await cdp.send('Page.stopScreencast')
+    await cdp.detach()
+    shots.sort((a, b) => (a.metadata.timestamp ?? 0) - (b.metadata.timestamp ?? 0))
+    return {
+        frames: shots
+            .map((shot) => ({
+                t: (shot.metadata.timestamp ?? 0) * 1000 - start,
+                data: shot.data,
+                deviceWidth: shot.metadata.deviceWidth
+            }))
+            .filter((frame) => frame.t >= 0),
+        hits: relativeHits(hits, start)
+    }
+}
+
+/**
+ * Install the per-rAF sampler, run `action`, wait `ms`, then stop the
+ * sampler and collect its frames (epoch-ms times).
+ *
+ * @param page The page to record.
+ * @param action What to do once the sampler is running.
+ * @param ms How long to keep sampling after `action` resolves.
+ * @param probes Points hit-tested on every rAF.
+ * @param selectors Elements read on every rAF.
+ * @returns The epoch ms `action` was called at, and every sampled frame.
+ */
+const recordHits = async (
+    page: Page,
+    action: () => Promise<unknown>,
+    ms: number,
+    probes: Probe[],
+    selectors: string[]
+): Promise<{ start: number; hits: HitFrame[] }> => {
     await page.evaluate(
         ({ probes, selectors }) => {
             type W = Window & { __painted?: { stop: boolean; hits: unknown[] } }
@@ -177,26 +246,24 @@ export async function recordPainted(
     const start = await page.evaluate(() => performance.timeOrigin + performance.now())
     await action()
     await page.waitForTimeout(ms)
-    const raw = await page.evaluate(() => {
+    const hits = await page.evaluate(() => {
         type W = Window & { __painted?: { stop: boolean; hits: unknown[] } }
         const state = (window as W).__painted!
         state.stop = true
         return state.hits as HitFrame[]
     })
-    await cdp.send('Page.stopScreencast')
-    await cdp.detach()
-    shots.sort((a, b) => (a.metadata.timestamp ?? 0) - (b.metadata.timestamp ?? 0))
-    return {
-        frames: shots
-            .map((shot) => ({
-                t: (shot.metadata.timestamp ?? 0) * 1000 - start,
-                data: shot.data,
-                deviceWidth: shot.metadata.deviceWidth
-            }))
-            .filter((frame) => frame.t >= 0),
-        hits: raw.map((hit) => ({ ...hit, t: hit.t - start })).filter((hit) => hit.t >= 0)
-    }
+    return { start, hits }
 }
+
+/**
+ * Re-time sampled frames relative to `start` and drop any taken before it.
+ *
+ * @param hits Frames with epoch-ms times.
+ * @param start The epoch ms the action was called at.
+ * @returns The frames from `start` on, timed in ms since it.
+ */
+const relativeHits = (hits: HitFrame[], start: number): HitFrame[] =>
+    hits.map((hit) => ({ ...hit, t: hit.t - start })).filter((hit) => hit.t >= 0)
 
 /** An RGB triple. */
 export type Rgb = [number, number, number]

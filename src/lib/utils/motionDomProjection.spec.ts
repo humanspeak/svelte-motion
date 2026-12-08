@@ -1,5 +1,6 @@
 import {
     animateVisualElement,
+    cancelFrame,
     frame,
     measurePageBox,
     measureViewportBox,
@@ -1116,6 +1117,91 @@ describe('MotionDomProjectionAdapter observed commits across node groups', () =>
 })
 
 /**
+ * Upstream's `willUpdate()` cancels optimized-appear transform animations on
+ * the node and its ancestors before the snapshot, since a leftover WAAPI
+ * transform would override the projection's inline transform
+ * (`cancelTreeOptimisedTransformAnimations`, create-projection-node.ts:152-178,
+ * 877-882 @ v14.14.0). The observed commit seeds snapshots without
+ * `willUpdate()`, so it must run the same check. Layout nodes cancel for good
+ * (`canResume` false); other ancestors are suspended and resumed.
+ */
+describe('MotionDomProjectionAdapter cancels optimized appear transforms before a commit', () => {
+    const rects = new Map<HTMLElement, DOMRect>()
+    const place = (element: HTMLElement, top: number) =>
+        rects.set(element, new DOMRect(10, top, 100, 50))
+    const mount = (adapter: MotionDomProjectionAdapter, top: number, layout = true) => {
+        const element = document.createElement('div')
+        document.body.appendChild(element)
+        place(element, top)
+        vi.spyOn(element, 'getBoundingClientRect').mockImplementation(() => rects.get(element)!)
+        adapter.updateOptions({ layout })
+        adapter.mount(element)
+        return element
+    }
+    const setAppearId = (adapter: MotionDomProjectionAdapter, id: string) => {
+        ;(adapter.visualElement.props as Record<string, unknown>)['data-framer-appear-id'] = id
+    }
+    const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
+    const rect = (top: number) => ({ left: 10, top, width: 100, height: 50 })
+
+    beforeEach(() => {
+        vi.useRealTimers()
+        document.documentElement.scrollTop = 0
+        rects.clear()
+        window.MotionHasOptimisedAnimation = (id, name) =>
+            name === 'transform' && (id === 'appear-child' || id === 'appear-parent')
+        window.MotionCancelOptimisedAnimation = vi.fn()
+    })
+
+    afterEach(() => {
+        window.MotionHasOptimisedAnimation = undefined
+        window.MotionCancelOptimisedAnimation = undefined
+    })
+
+    it('cancels the layout node for good and suspends a non-layout ancestor, once', async () => {
+        const parent = new MotionDomProjectionAdapter()
+        const child = new MotionDomProjectionAdapter({ parent })
+        mount(parent, 0, false)
+        const childElement = mount(child, 100)
+        setAppearId(parent, 'appear-parent')
+        setAppearId(child, 'appear-child')
+
+        place(childElement, 160)
+        child.commitObservedLayoutChange(rect(100))
+
+        const cancel = vi.mocked(window.MotionCancelOptimisedAnimation!)
+        expect(cancel).toHaveBeenCalledWith('appear-child', 'transform', frame, false)
+        expect(cancel).toHaveBeenCalledWith('appear-parent', 'transform', frame, true)
+        expect(cancel).toHaveBeenCalledTimes(2)
+
+        // Upstream checks each node once (`hasCheckedOptimisedAppear`).
+        place(childElement, 220)
+        child.commitObservedLayoutChange(rect(160))
+        expect(cancel).toHaveBeenCalledTimes(2)
+
+        await flush()
+        child.unmount()
+        parent.unmount()
+    })
+
+    it('does nothing once every optimized animation is gone', async () => {
+        window.MotionCancelOptimisedAnimation = undefined
+        const hasOptimised = vi.fn(() => true)
+        window.MotionHasOptimisedAnimation = hasOptimised
+        const adapter = new MotionDomProjectionAdapter()
+        const element = mount(adapter, 100)
+        setAppearId(adapter, 'appear-child')
+
+        place(element, 160)
+        adapter.commitObservedLayoutChange(rect(100))
+
+        expect(hasOptimised).not.toHaveBeenCalled()
+        await flush()
+        adapter.unmount()
+    })
+})
+
+/**
  * Plan 007 Step 4b: the four checkpoint gaps.
  */
 describe('MotionDomProjectionAdapter node-group gaps (plan 007 Step 4b)', () => {
@@ -1513,6 +1599,41 @@ describe('MotionDomProjectionAdapter.commitGroup', () => {
 
     it('is a no-op for an unknown or empty group', () => {
         expect(() => MotionDomProjectionAdapter.commitGroup(nodeGroup())).not.toThrow()
+    })
+
+    it('draws a mid-animation member again after the re-commit, even in the same clock tick as its last render', async () => {
+        const group = nodeGroup()
+        const b = new MotionDomProjectionAdapter({ group })
+        b.updateOptions({ layout: true, transition: { duration: 10, ease: 'linear' } })
+        const bElement = mount(b, 200)
+        // A sibling exit freed space above b: b glides up from its old slot.
+        place(bElement, 120)
+        b.commitObservedLayoutChange({ left: 10, top: 200, width: 100, height: 50 })
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+        expect(b.isAnimating()).toBe(true)
+        expect(bElement.style.transform).toContain('translate')
+
+        // Firefox rounds performance.now() to the millisecond, so the frame
+        // that just drew b and the LayoutGroup re-commit that follows it in
+        // the same frame often read the same time. motion-dom drops a
+        // render scheduled at the same time as the last one.
+        const now = vi.spyOn(performance, 'now').mockReturnValue(performance.now())
+        try {
+            // The frame draws b at time T...
+            b.visualElement.scheduleRender()
+            cancelFrame(b.visualElement.render)
+            b.visualElement.render()
+            // ...then, in the same frame and the same tick, the re-commit.
+            MotionDomProjectionAdapter.commitGroup(group)
+            for (let i = 0; i < 5; i++) await Promise.resolve()
+
+            // The update reset b's transform to measure it; it must be drawn
+            // again before paint, not left at its layout box.
+            expect(bElement.style.transform).toContain('translate')
+        } finally {
+            now.mockRestore()
+            b.unmount()
+        }
     })
 })
 

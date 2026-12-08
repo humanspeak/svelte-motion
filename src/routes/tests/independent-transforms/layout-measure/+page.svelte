@@ -5,6 +5,7 @@
         countTransformAnimations,
         exposeCountTransformAnimations
     } from '../_countTransformAnimations'
+    import { onPaintedFrame } from '../_paintedFrames'
     import TesterPanel, { type TesterStep } from '../../layout/_parity/TesterPanel.svelte'
 
     /**
@@ -25,7 +26,10 @@
     let width = $state(100)
 
     /**
-     * Samples `#box`'s painted left edge on every animation frame.
+     * Samples `#box`'s painted left edge on every rendered frame, just before
+     * paint. A requestAnimationFrame read can land mid-way through Motion's
+     * hand-off from the WAAPI animation to the inline transform and see the
+     * box at its layout position for a frame that is never painted.
      *
      * @param ms - How long to sample for, in milliseconds.
      * @returns Every sampled `getBoundingClientRect().left`, in frame order.
@@ -34,13 +38,11 @@
         new Promise<number[]>((resolve) => {
             const box = document.getElementById('box')!
             const samples: number[] = []
-            const start = performance.now()
-            const tick = (now: number) => {
-                samples.push(box.getBoundingClientRect().left)
-                if (now - start < ms) requestAnimationFrame(tick)
-                else resolve(samples)
-            }
-            requestAnimationFrame(tick)
+            const stop = onPaintedFrame(() => samples.push(box.getBoundingClientRect().left))
+            setTimeout(() => {
+                stop()
+                resolve(samples)
+            }, ms)
         })
 
     // ---- Live verdicts (tester only; never under `@isPlaywright=true`) ----

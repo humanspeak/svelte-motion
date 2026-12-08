@@ -1,6 +1,6 @@
 {
     "name": "@humanspeak/svelte-motion",
-    "version": "2.14.1",
+    "version": "2.14.2",
     "description": "Framer Motion for Svelte 5. Declarative motion.<tag> components with AnimatePresence exit animations, gestures (hover, tap, drag, focus, in-view), variants, FLIP layout animations, shared-layout transitions, spring physics, and scroll-linked motion values. The drop-in Framer Motion alternative for Svelte and SvelteKit.",
     "keywords": [
         "svelte",
@@ -157,7 +157,7 @@
         "@changesets/cli": "^3.0.1",
         "@eslint/compat": "^2.1.0",
         "@eslint/js": "^10.0.1",
-        "@playwright/test": "^1.62.1",
+        "@playwright/test": "1.62.1",
         "@sveltejs/adapter-auto": "^7.0.1",
         "@sveltejs/kit": "^2.70.3",
         "@sveltejs/package": "^2.5.8",
