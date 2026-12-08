@@ -55,10 +55,15 @@ test.describe('drag/basic', () => {
         const s = await box.boundingBox()
         if (!s) throw new Error('no s')
 
-        // First drag
+        // First drag. Hold still before releasing so it lets go without
+        // momentum: a fast release throws the box ~650px, to the edge of the
+        // viewport, and the second drag would then end off screen, where
+        // Firefox drops Playwright's synthetic pointer events. Momentum has
+        // its own test above.
         await page.mouse.move(s.x + 10, s.y + 10)
         await page.mouse.down()
         await page.mouse.move(s.x + 80, s.y + 40, { steps: 5 })
+        await page.waitForTimeout(200)
         await page.mouse.up()
 
         // Wait for position to stabilize before starting the second drag (CI flake guard)
