@@ -50,7 +50,7 @@ In svelte-motion, `LazyMotion` selects behaviour but does not yet reduce bundle 
 
 Use `domAnimation` for most interface motion. Use `domMin` for pages that only need entrance/update animation. Use `domDrag` when the subtree drags but has no layout animations, and `domLayout` when it animates layout but does not drag. Use `domMax` when the subtree combines `drag` with `layout`, `layoutId`, `layoutScroll`, or `Reorder`.
 
-Pinch is not part of `domMax`, and it needs `pinchFeatures` on `motion.*` components as well, so load it with `features={{ ...domMax, ...pinchFeatures }}` (or on its own) wherever a component uses `pinch`. See [Pinch](/docs/pinch).
+Pinch is not part of `domMax`, and `motion.*` components need `pinchFeatures` as well. Load it once, with `features={{ ...domMax, ...pinchFeatures }}` or on its own, in any `LazyMotion` on the page. From then on, `pinch` works on every `motion.*` and `m.*` component, inside that `LazyMotion` or not, as in Motion. See [Pinch](/docs/pinch).
 
 ## Async loading
 

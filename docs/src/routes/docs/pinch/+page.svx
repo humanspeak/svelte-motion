@@ -33,7 +33,7 @@ Pinch the card to zoom between 1x and 4x and to twist it, and drag it to move it
 
 ## Setup
 
-**`pinch` does nothing until `pinchFeatures` is loaded through [`LazyMotion`](/docs/lazy-motion).** This applies to `motion.*` components too: pinch is not part of `motion` components or the `domMax` bundle, so apps that never use it never ship its code.
+**`pinch` does nothing until `pinchFeatures` is loaded through [`LazyMotion`](/docs/lazy-motion).** This applies to `motion.*` components too: pinch is not part of `motion` components or the `domMax` bundle, so apps that never use it never ship its code. Loading it once, in any `LazyMotion`, turns `pinch` on for every component on the page, including ones outside that `LazyMotion`.
 
 Load it next to another bundle:
 

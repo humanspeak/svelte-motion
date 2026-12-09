@@ -1,7 +1,7 @@
 import { domMax, pinchFeatures } from '$lib'
 import { resetWarnOnceForTests } from '$lib/utils/motionKind'
-import { render, screen } from '@testing-library/svelte'
-import { frame, motionValue } from 'motion-dom'
+import { render, screen, within } from '@testing-library/svelte'
+import { frame, getFeatureDefinitions, motionValue, setFeatureDefinitions } from 'motion-dom'
 import { tick } from 'svelte'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import PinchProbe from './__tests__/PinchProbe.svelte'
@@ -10,8 +10,10 @@ import PinchProbe from './__tests__/PinchProbe.svelte'
  * The `pinch` prop, `whilePinch` and the `pinchFeatures` bundle.
  *
  * Port of upstream `packages/framer-motion/src/gestures/__tests__/pinch.test.tsx`
- * at v14.12.0 (19 tests, by name), plus three svelte-motion tests at the end
- * of the "pinch prop" block for the per-node LazyMotion gating.
+ * at v14.12.0 (19 tests, by name), plus four svelte-motion tests at the end
+ * of the "pinch prop" block for when pinch is turned on: like upstream's
+ * `loadFeatures`, once any LazyMotion loads `pinchFeatures`, every component
+ * with a `pinch` prop pinches, inside that LazyMotion or not.
  */
 
 /**
@@ -321,9 +323,24 @@ describe('pinch prop', () => {
         expect(error).not.toHaveBeenCalled()
     })
 
-    // svelte-motion: per-node gating on the nearest LazyMotion's bundle.
+    // svelte-motion: pinch is on once motion-dom's global registry has it
+    // (upstream `LazyMotion` -> `loadFeatures` -> `setFeatureDefinitions`).
 
-    it("a motion component outside LazyMotion doesn't pinch", async () => {
+    /** Forget any pinch an earlier test's LazyMotion registered. */
+    const unloadPinch = () => {
+        const definitions = { ...getFeatureDefinitions() }
+        delete definitions.pinch
+        setFeatureDefinitions(definitions)
+    }
+
+    /** Render a LazyMotion that loads `pinchFeatures`, with nothing pinchable in it. */
+    const loadPinchElsewhere = async () => {
+        render(PinchProbe, { features: pinchFeatures, pinch: false })
+        await settle()
+    }
+
+    it("a motion component doesn't pinch before any LazyMotion loads pinchFeatures", async () => {
+        unloadPinch()
         const scale = motionValue(1)
         render(PinchProbe, { kind: 'motion', pinch: true, style: { scale } })
         await settle()
@@ -334,7 +351,41 @@ describe('pinch prop', () => {
         expect(box().style.touchAction).not.toBe('none')
     })
 
-    it("an m component under domMax without pinchFeatures doesn't pinch", async () => {
+    it('a motion component outside LazyMotion pinches once one has loaded pinchFeatures', async () => {
+        unloadPinch()
+        await loadPinchElsewhere()
+        const scale = motionValue(1)
+        const { container } = render(PinchProbe, { kind: 'motion', pinch: true, style: { scale } })
+        await settle()
+        const element = within(container).getByTestId('box')
+
+        await spread(element)
+
+        expect(scale.get()).toBeCloseTo(2)
+        expect(element.style.touchAction).toBe('none')
+    })
+
+    it('an m component under domMax alone pinches once another LazyMotion has loaded pinchFeatures', async () => {
+        unloadPinch()
+        await loadPinchElsewhere()
+        const scale = motionValue(1)
+        const { container } = render(PinchProbe, {
+            kind: 'm',
+            features: domMax,
+            pinch: true,
+            style: { scale }
+        })
+        await settle()
+        const element = within(container).getByTestId('box')
+
+        await spread(element)
+
+        expect(scale.get()).toBeCloseTo(2)
+        expect(element.style.touchAction).toBe('none')
+    })
+
+    it("an m component under domMax doesn't pinch when nothing has loaded pinchFeatures", async () => {
+        unloadPinch()
         const scale = motionValue(1)
         render(PinchProbe, { kind: 'm', features: domMax, pinch: true, style: { scale } })
         await settle()

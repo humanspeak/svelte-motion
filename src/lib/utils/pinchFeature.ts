@@ -181,6 +181,24 @@ export const loadPinchFeature = (definition: PinchFeatureDefinition): void => {
     setFeatureDefinitions({ ...getFeatureDefinitions(), pinch: definition })
 }
 
+/**
+ * Whether the pinch feature is in motion-dom's global feature registry: true
+ * once any `<LazyMotion>` has loaded `pinchFeatures`, anywhere on the page.
+ *
+ * From then on every component with a `pinch` prop pinches, whether or not
+ * it's inside that LazyMotion, as upstream's `VisualElement.updateFeatures()`
+ * reads the same global registry (`loadFeatures` -> `setFeatureDefinitions`,
+ * Motion 15.0.0).
+ *
+ * @returns Whether `pinchFeatures` has been loaded.
+ *
+ * @example
+ * ```ts
+ * isPinchFeatureLoaded() // false until a LazyMotion loads pinchFeatures
+ * ```
+ */
+export const isPinchFeatureLoaded = (): boolean => !!getFeatureDefinitions().pinch?.Feature
+
 const touchActionPattern = /(?:^|;)\s*touch-action\s*:\s*([^;]+)/i
 
 /**

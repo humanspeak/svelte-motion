@@ -64,7 +64,7 @@
     } from '$lib/utils/gestures'
     import { readTransformChannels } from '$lib/utils/hover'
     import { observeMove } from '$lib/utils/observeMove'
-    import { resolvePinchTouchAction } from '$lib/utils/pinchFeature'
+    import { isPinchFeatureLoaded, resolvePinchTouchAction } from '$lib/utils/pinchFeature'
     import {
         computeFlipTransforms,
         runLayoutSizeAnimation,
@@ -306,12 +306,18 @@
     const hasGestureFeatures = $derived(!!activeFeatures?.gestures)
     const hasDragFeatures = $derived(!!activeFeatures?.drag)
     const hasLayoutFeatures = $derived(!!activeFeatures?.layout)
-    // Pinch is opt-in for both kinds (Motion 14.12 `render/dom/features-pinch.ts`:
-    // "Not part of `motion` components or the `domMax` bundle"): it is on when
-    // the nearest LazyMotion's loaded bundle carries `pinchFeatures`.
-    const hasPinchFeatures = $derived(
-        !!(motionKindProp === 'm' ? activeFeatures : lazyMotion?.getFeatures())?.pinch
-    )
+    // Pinch is opt-in (Motion 14.12 `render/dom/features-pinch.ts`: "Not part
+    // of `motion` components or the `domMax` bundle"). Once any LazyMotion has
+    // loaded `pinchFeatures` into motion-dom's global registry, it is on for
+    // every `motion` and `m` component, inside that LazyMotion or not, as
+    // upstream's `updateFeatures()` reads that registry on each render. The
+    // registry isn't reactive: re-read it when the `pinch` prop or the nearest
+    // LazyMotion's bundle changes (that bundle may be the one that loads it).
+    const hasPinchFeatures = $derived.by(() => {
+        void pinchProp
+        void lazyMotion?.getFeatures()
+        return isPinchFeatureLoaded()
+    })
     // `<LazyMotion strict>`: a `motion` component inside defeats LazyMotion, so
     // in development it throws; the main `Reorder` (`ignoreStrict`) warns once
     // and names the `m` entry instead (Motion 14.7.1 `motion/index.tsx`
