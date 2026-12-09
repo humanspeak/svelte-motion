@@ -5,7 +5,13 @@
         type ExampleSection,
         formatSheetLabel
     } from '@humanspeak/docs-kit'
-    import { Hand, Magnet, RotateCw, Ruler, Scaling, SquareCode, Undo2 } from '@lucide/svelte'
+    import Hand from '@lucide/svelte/icons/hand'
+    import Magnet from '@lucide/svelte/icons/magnet'
+    import RotateCw from '@lucide/svelte/icons/rotate-cw'
+    import Ruler from '@lucide/svelte/icons/ruler'
+    import Scaling from '@lucide/svelte/icons/scaling'
+    import SquareCode from '@lucide/svelte/icons/square-code'
+    import Undo2 from '@lucide/svelte/icons/undo-2'
     import { demoCodeSample } from '#lib/demo-loaders.js'
     import { getBreadcrumbContext } from '#lib/components/contexts/Breadcrumb/Breadcrumb.context.js'
     import { getSeoContext } from '#lib/components/contexts/Seo/Seo.context.js'

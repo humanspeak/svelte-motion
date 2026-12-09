@@ -29,8 +29,8 @@ export interface Rect {
  * @param count How many frames to wait.
  * @returns A promise that resolves after the frames.
  */
-export function frames(page: Page, count = 2) {
-    return page.evaluate(
+export const frames = (page: Page, count = 2) =>
+    page.evaluate(
         (n) =>
             new Promise<void>((resolve) => {
                 const tick = (i: number) =>
@@ -39,7 +39,6 @@ export function frames(page: Page, count = 2) {
             }),
         count
     )
-}
 
 /**
  * Reads an element's bounding rect, rounded to 2 decimals.
@@ -48,8 +47,8 @@ export function frames(page: Page, count = 2) {
  * @param selector A selector matching exactly one element.
  * @returns The element's rounded rect.
  */
-export function rect(page: Page, selector: string): Promise<Rect> {
-    return page.locator(selector).evaluate((el) => {
+export const rect = (page: Page, selector: string): Promise<Rect> =>
+    page.locator(selector).evaluate((el) => {
         const { left, top, right, bottom, width, height } = el.getBoundingClientRect()
         const r = (v: number) => Math.round(v * 100) / 100
         return {
@@ -61,7 +60,6 @@ export function rect(page: Page, selector: string): Promise<Rect> {
             height: r(height)
         }
     })
-}
 
 /**
  * Dispatches one CDP touch event. For `touchEnd`, `points` are the touches
@@ -72,16 +70,15 @@ export function rect(page: Page, selector: string): Promise<Rect> {
  * @param points The touch points; each id defaults to its index.
  * @returns The CDP send promise.
  */
-export function touch(
+export const touch = (
     cdp: CDPSession,
     type: 'touchStart' | 'touchMove' | 'touchEnd',
     points: Touch[]
-) {
-    return cdp.send('Input.dispatchTouchEvent', {
+) =>
+    cdp.send('Input.dispatchTouchEvent', {
         type,
         touchPoints: points.map(({ x, y, id }, index) => ({ x, y, id: id ?? index }))
     })
-}
 
 /**
  * Puts two touches down, moves them to `to` in a few steps, then lifts them.
@@ -92,12 +89,12 @@ export function touch(
  * @param options `steps`: how many moves; `lift`: whether to lift at the end.
  * @returns The CDP session, so a caller that passes `lift: false` can go on.
  */
-export async function twoFinger(
+export const twoFinger = async (
     page: Page,
     from: [Touch, Touch],
     to: [Touch, Touch],
     { steps = 5, lift = true } = {}
-) {
+) => {
     const cdp = await page.context().newCDPSession(page)
     await touch(cdp, 'touchStart', from)
     await frames(page, 2)
