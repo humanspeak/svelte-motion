@@ -93,11 +93,15 @@
     }
 
     /**
-     * Reads the vertical translate the projection wrote inline
-     * (`translate3d(x, y, 0)`), or 0 without one.
+     * Reads the vertical translate the projection wrote inline, or 0 without
+     * one. Motion 15 writes `translate(x, y)` when z is 0 and
+     * `translate3d(x, y, z)` otherwise (motion-dom
+     * `projection/styles/transform.ts:20-25` @ `v15.0.0`). A bare
+     * `translateY(…)` is a user-written transform, not projection output, so
+     * it reads as 0.
      */
     const projectionY = (el: HTMLElement) => {
-        const match = /translate3d\([^,]+,\s*(-?[\d.]+)px/.exec(el.style.transform)
+        const match = /translate(?:3d)?\([^,]+,\s*(-?[\d.]+)px/.exec(el.style.transform)
         return match ? Number(match[1]) : 0
     }
 

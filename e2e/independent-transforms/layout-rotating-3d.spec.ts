@@ -68,8 +68,12 @@ const annotate = (frames: Recorded[], before: Stats, after: Stats, label = '') =
 
 /**
  * With no layout change, projection adds no scale or x/y translate to the
- * rotating element, which keeps rotating. Annotates the path probes since
- * `before` (taken just ahead of the trigger) before asserting.
+ * rotating element, which keeps rotating. Motion 15 writes the projection's
+ * translate as `translate(x, y)` when z is 0 and `translate3d(x, y, z)`
+ * otherwise (motion-dom `projection/styles/transform.ts:20-25` @ `v15.0.0`);
+ * the ancestor fixture's pack has no z, the sibling fixture's has `z: -80`.
+ * Annotates the path probes since `before` (taken just ahead of the trigger)
+ * before asserting.
  */
 async function expectUndistorted(page: Page, before: Stats) {
     const recorded = await recordTransforms(page, 'pack')
@@ -80,7 +84,7 @@ async function expectUndistorted(page: Page, before: Stats) {
     for (const transform of transforms) {
         expect(transform).toContain('rotateY(')
         expect(transform).not.toContain('scale')
-        expect(transform).not.toMatch(/translate3d\((?!0px, 0px)/)
+        expect(transform).not.toMatch(/translate(?:3d)?\((?!0px, 0px)|translate[XY]\((?!0px\))/)
     }
     expect(transforms[transforms.length - 1]).not.toBe(transforms[0])
 }

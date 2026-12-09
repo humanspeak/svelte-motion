@@ -43,7 +43,8 @@ const latest = (props: MotionNodeOptions, context = {}) =>
 
 describe('makeLatestValues', () => {
     it('copies an object `initial` target', () => {
-        expect(latest({ initial: { opacity: 0, x: -20 } })).toEqual({ opacity: 0, x: -20 })
+        // Motion 15 renders initial opacity 0 as 0.001
+        expect(latest({ initial: { opacity: 0, x: -20 } })).toEqual({ opacity: 0.001, x: -20 })
     })
 
     it('takes keyframe index 0 from an `initial` keyframe array', () => {
@@ -71,7 +72,8 @@ describe('makeLatestValues', () => {
                 initial: 'hidden',
                 variants: { hidden: { opacity: 0, y: 10 }, visible: { opacity: 1, y: 0 } }
             })
-        ).toEqual({ opacity: 0, y: 10 })
+            // Motion 15 renders initial opacity 0 as 0.001
+        ).toEqual({ opacity: 0.001, y: 10 })
     })
 
     it('applies `transitionEnd` over the resolved target', () => {
@@ -80,7 +82,8 @@ describe('makeLatestValues', () => {
                 initial: 'hidden',
                 variants: { hidden: { opacity: 0, transitionEnd: { display: 'none' } } }
             })
-        ).toEqual({ opacity: 0, display: 'none' })
+            // Motion 15 renders initial opacity 0 as 0.001
+        ).toEqual({ opacity: 0.001, display: 'none' })
     })
 
     it('resolves a list of `initial` labels in order', () => {
@@ -89,7 +92,8 @@ describe('makeLatestValues', () => {
                 initial: ['a', 'b'],
                 variants: { a: { opacity: 0, x: 5 }, b: { x: 50 } }
             })
-        ).toEqual({ opacity: 0, x: 50 })
+            // Motion 15 renders initial opacity 0 as 0.001
+        ).toEqual({ opacity: 0.001, x: 50 })
     })
 
     it('skips a null keyframe value (wildcard) rather than writing null', () => {
@@ -113,7 +117,8 @@ describe('makeLatestValues', () => {
                     initial: 'hidden'
                 }
             )
-        ).toEqual({ opacity: 0 })
+            // Motion 15 renders initial opacity 0 as 0.001
+        ).toEqual({ opacity: 0.001 })
     })
 
     it('does NOT inherit the parent label when the node controls its own variants', () => {
@@ -138,6 +143,86 @@ describe('makeLatestValues', () => {
                 scrapeHTMLMotionValuesFromProps
             )
         ).toEqual({ opacity: 1 })
+    })
+
+    // Motion 15 renders initial opacity 0 as 0.001 (framer-motion
+    // `motion/utils/use-visual-state.ts` @ v15.0.0): browsers don't count
+    // content at opacity 0 as painted, so FCP/LCP would wait for the entrance.
+    describe('initial opacity 0 renders as 0.001 (Motion 15)', () => {
+        it('maps an `initial` opacity 0 with an `animate` to 0.001', () => {
+            expect(latest({ initial: { opacity: 0 }, animate: { opacity: 1 } })).toEqual({
+                opacity: 0.001
+            })
+        })
+
+        it('maps an `initial` opacity 0 with no `animate` to 0.001', () => {
+            expect(latest({ initial: { opacity: 0 } })).toEqual({ opacity: 0.001 })
+        })
+
+        it('maps a first keyframe of 0 to 0.001', () => {
+            expect(latest({ initial: { opacity: [0, 1] } })).toEqual({ opacity: 0.001 })
+        })
+
+        it('keeps 0 when `initial` is false (the blocked animation rests at 0)', () => {
+            expect(latest({ initial: false, animate: { opacity: 0 } })).toEqual({ opacity: 0 })
+        })
+
+        it('keeps 0 when the presence context blocks the initial animation', () => {
+            expect(
+                makeLatestValues(
+                    { animate: { opacity: 0 } },
+                    {},
+                    { initial: false } as never,
+                    scrapeHTMLMotionValuesFromProps
+                )
+            ).toEqual({ opacity: 0 })
+        })
+
+        it('keeps a non-zero opacity', () => {
+            expect(latest({ initial: { opacity: 0.5 } })).toEqual({ opacity: 0.5 })
+        })
+
+        it("keeps a string '0' (upstream checks `=== 0`)", () => {
+            expect(latest({ initial: { opacity: '0' } })).toEqual({ opacity: '0' })
+        })
+
+        it('keeps a `transitionEnd` opacity 0', () => {
+            expect(latest({ initial: { opacity: 0, transitionEnd: { opacity: 0 } } })).toEqual({
+                opacity: 0
+            })
+        })
+
+        it('maps only opacity, not other zero values', () => {
+            expect(latest({ initial: { opacity: 0, x: 0, scale: 0 } })).toEqual({
+                opacity: 0.001,
+                x: 0,
+                scale: 0
+            })
+        })
+
+        it('keeps 0 when a scraped style MotionValue drives opacity', () => {
+            expect(
+                latest({
+                    style: { opacity: motionValue(0) },
+                    initial: { opacity: 0 },
+                    animate: { opacity: 1 }
+                } as never)
+            ).toEqual({ opacity: 0 })
+        })
+
+        it('keeps 0 when the caller flags a style opacity MotionValue', () => {
+            // The component creates its node without `style`, so the scrape
+            // cannot see the MotionValue; the caller passes the fact in.
+            expect(
+                makeLatestValues(
+                    { initial: { opacity: 0 }, animate: { opacity: 1 } },
+                    {},
+                    null,
+                    scrapeHTMLMotionValuesFromProps,
+                    { hasStyleOpacityMotionValue: true }
+                )
+            ).toEqual({ opacity: 0 })
+        })
     })
 })
 
@@ -546,7 +631,8 @@ describe('createMotionVisualElement latestValues', () => {
         const derived = createMotionVisualElement({ props })
 
         expect(seeded.latestValues.opacity).toBe(0.3)
-        expect(derived.latestValues.opacity).toBe(0)
+        // Motion 15 renders initial opacity 0 as 0.001
+        expect(derived.latestValues.opacity).toBe(0.001)
     })
 })
 
@@ -863,6 +949,15 @@ describe('createMotionVisualElement', () => {
 
     it('seeds latestValues from the props', () => {
         const ve = createMotionVisualElement({ props: { initial: { opacity: 0 } } })
+        // Motion 15 renders initial opacity 0 as 0.001
+        expect(ve.latestValues).toEqual({ opacity: 0.001 })
+    })
+
+    it('forwards hasStyleOpacityMotionValue to the seed', () => {
+        const ve = createMotionVisualElement({
+            props: { initial: { opacity: 0 }, animate: { opacity: 1 } },
+            hasStyleOpacityMotionValue: true
+        })
         expect(ve.latestValues).toEqual({ opacity: 0 })
     })
 
@@ -949,7 +1044,9 @@ describe('createMotionVisualElement', () => {
  * TOP-LEVEL props on the VisualElement, which is the shape
  * `scrapeSVGMotionValuesFromProps` reads: it walks every prop key, claims any
  * MotionValue, and maps transform names onto their `attr*` form. From there
- * `buildSVGAttrs`/`renderSVG` own the DOM.
+ * the node's `svgEffect` writers own the DOM: under Motion 15 a value with a
+ * CSS property is an inline style, and path dashes, `attr*`, `d` and values
+ * with no CSS property are attributes (`effects/svg/index.ts` @ v15.0.0).
  *
  * These assert the BEHAVIOUR that migration depends on — that the values land
  * on the node and reach the attribute channel — not which function was called.
@@ -991,7 +1088,7 @@ describe('SVG motion-value attribute routing', () => {
     it('maps a transform-named MotionValue onto its attr* form, not the CSS transform', () => {
         // `x` is a transform prop, so the SVG scraper renames it `attrX` —
         // upstream's way of keeping the attribute channel distinct from the
-        // CSS transform. `buildSVGAttrs` then emits it as the `x` attribute.
+        // CSS transform. `svgEffect` then writes it as the `x` attribute.
         const x = motionValue(10)
         const ve = createMotionVisualElement({
             props: { x } as unknown as MotionNodeOptions,
@@ -1006,31 +1103,89 @@ describe('SVG motion-value attribute routing', () => {
         ve.unmount()
     })
 
-    it('renders bound values onto the ATTRIBUTE channel, and tracks later changes', () => {
-        const cx = motionValue(40)
+    it('renders a bound value with a CSS property as an inline style, and tracks later changes', () => {
+        // `fill` keeps this test about routing; the unit on `cx` has its own
+        // test below.
+        const fill = motionValue('red')
         const ve = createMotionVisualElement({
-            props: { cx } as unknown as MotionNodeOptions,
+            props: { fill } as unknown as MotionNodeOptions,
             isSVG: true
         })
         ve.mount(path)
-        ve.update({ cx } as unknown as MotionNodeOptions, null)
+        ve.update({ fill } as unknown as MotionNodeOptions, null)
         ve.render()
 
-        // The upstream channel: `buildSVGAttrs` moves every non-transform value
-        // into `attrs` for a non-`<svg>` tag and `renderSVG` uses setAttribute.
-        expect(path.getAttribute('cx')).toBe('40')
-        expect(path.style.cx).toBe('')
+        // Motion 15: `fill` is in `element.style`, so `getSVGValueRender` picks
+        // the style writer and leaves the attribute alone.
+        expect(path.style.fill).toBe('red')
+        expect(path.getAttribute('fill')).toBeNull()
 
-        cx.set(60)
+        fill.set('blue')
         ve.render()
-        expect(path.getAttribute('cx')).toBe('60')
+        expect(path.style.fill).toBe('blue')
 
         ve.unmount()
     })
 
-    it('composes path drawing from raw pathLength via buildSVGPath', () => {
-        // The two hand-rolled `transformSVGPathProperties` call sites are gone
-        // (Step 3): the raw value reaches the render state and the VE converts.
+    it('writes SVG geometry styles (cx, cy, r, rx, ry) with a px unit', () => {
+        // Motion 15 writes `cx: 40` as `style.cx = "40"`. Firefox (and jsdom)
+        // drop a unitless length, so the circle stays where it was; Chromium
+        // accepts it. `cx`, `cy`, `r`, `rx` and `ry` are the SVG lengths that
+        // are CSS properties and have no unit in `numberValueTypes`.
+        const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle')
+        svg.appendChild(circle)
+        const values = {
+            cx: motionValue(40),
+            cy: motionValue(30),
+            r: motionValue(5),
+            rx: motionValue(6),
+            ry: motionValue(7)
+        }
+        const ve = createMotionVisualElement({
+            props: values as unknown as MotionNodeOptions,
+            isSVG: true
+        })
+        ve.mount(circle)
+        ve.update(values as unknown as MotionNodeOptions, null)
+        ve.render()
+
+        expect(circle.style.cx).toBe('40px')
+        expect(circle.style.cy).toBe('30px')
+        expect(circle.style.r).toBe('5px')
+        expect(circle.style.rx).toBe('6px')
+        expect(circle.style.ry).toBe('7px')
+
+        values.cx.set(60)
+        ve.render()
+        expect(circle.style.cx).toBe('60px')
+
+        ve.unmount()
+        visualElementStore.delete(circle)
+    })
+
+    it('renders a bound value with no CSS property as an attribute', () => {
+        const x1 = motionValue(5)
+        const ve = createMotionVisualElement({
+            props: { x1 } as unknown as MotionNodeOptions,
+            isSVG: true
+        })
+        ve.mount(path)
+        ve.update({ x1 } as unknown as MotionNodeOptions, null)
+        ve.render()
+
+        expect(path.getAttribute('x1')).toBe('5')
+
+        x1.set(9)
+        ve.render()
+        expect(path.getAttribute('x1')).toBe('9')
+
+        ve.unmount()
+    })
+
+    it('composes path drawing from raw pathLength with the 1 - pathLength spacing', () => {
+        // The raw value reaches the node and its dash writer converts it. With
+        // no `pathSpacing` the gap is `1 - pathLength`, and with no `pathOffset`
+        // no `stroke-dashoffset` is written (`effects/svg/index.ts` @ v15.0.0).
         const ve = createMotionVisualElement({
             props: { initial: { pathLength: 0.25 } },
             isSVG: true,
@@ -1040,8 +1195,8 @@ describe('SVG motion-value attribute routing', () => {
         ve.render()
 
         expect(path.getAttribute('pathLength')).toBe('1')
-        expect(path.getAttribute('stroke-dasharray')).toBe('0.25 1')
-        expect(path.getAttribute('stroke-dashoffset')).toBe('0')
+        expect(path.getAttribute('stroke-dasharray')).toBe('0.25 0.75')
+        expect(path.getAttribute('stroke-dashoffset')).toBeNull()
 
         ve.unmount()
     })

@@ -319,10 +319,18 @@ export const createOptimizedAppearData = (
     const entries: OptimizedAppearEntry[] = []
 
     if (initial.opacity != null && target.opacity != null) {
+        const initialOpacity: unknown = Array.isArray(initial.opacity)
+            ? initial.opacity[0]
+            : initial.opacity
         entries.push({
             name: 'opacity',
             keyframes: [
-                Array.isArray(initial.opacity) ? initial.opacity[0] : initial.opacity,
+                // Motion 15 renders initial opacity 0 as 0.001 (`makeLatestValues`),
+                // and the bootstrap's `[k0, k0]` ready animation holds k0 until
+                // handoff, so start from the same value or it pins 0 over the
+                // server's 0.001 (upstream fixture
+                // `interrupt-delay-before-accelerated.html` uses `[0.001, 1]`).
+                initialOpacity === 0 ? 0.001 : initialOpacity,
                 Array.isArray(target.opacity) ? target.opacity[0] : target.opacity
             ] as [string | number, string | number],
             options: toNativeOptions(getValueTransition(mountTransition, 'opacity'))

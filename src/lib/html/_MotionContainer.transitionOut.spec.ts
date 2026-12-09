@@ -362,7 +362,7 @@ describe('transition.out (#1725)', () => {
 
         const values: number[] = []
         const x = visualElementStore.get(el)!.getValue('x', 0)
-        x.on('change', (v) => values.push(v as number))
+        x.on('change', (v: number | string) => values.push(v as number))
 
         await pointerEnter(el)
         await frames(40)

@@ -45,7 +45,7 @@ describe('utils/effects - public effect surface', () => {
         const unbind = dialEffect(dial, { angle })
 
         expect(dialEffect.get(dial, 'angle')).toBe(angle)
-        expect(dialEffect.state(dial)?.get('angle')).toBe(angle)
+        expect(dialEffect.state(dial)?.getValue('angle')).toBe(angle)
 
         angle.set(90)
         dialEffect.flush(dial)
@@ -145,6 +145,30 @@ describe('utils/effects - svgEffect routing (Motion 13.5.1)', () => {
         const stop = svgEffect(rect, { attrX: motionValue(5) })
         flushFrames()
         expect(rect.getAttribute('x')).toBe('5px')
+        stop()
+    })
+    it('writes cx, cy, r, rx and ry as px styles, which Firefox applies', () => {
+        // Motion 15 writes these unitless (`style.cx = "60"`); Firefox and
+        // jsdom drop that, Chromium accepts it.
+        const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle')
+        const cx = motionValue(40)
+        const stop = svgEffect(circle, {
+            cx,
+            cy: motionValue(30),
+            r: motionValue(5),
+            rx: motionValue(6),
+            ry: motionValue(7)
+        })
+        flushFrames()
+        expect(circle.style.cx).toBe('40px')
+        expect(circle.style.cy).toBe('30px')
+        expect(circle.style.r).toBe('5px')
+        expect(circle.style.rx).toBe('6px')
+        expect(circle.style.ry).toBe('7px')
+
+        cx.set(60)
+        flushFrames()
+        expect(circle.style.cx).toBe('60px')
         stop()
     })
 })

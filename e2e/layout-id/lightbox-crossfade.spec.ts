@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { recordPainted } from '../_helpers/paintedFrames'
+import { recordPainted, sinceClick } from '../_helpers/paintedFrames'
 
 /**
  * Plan 012. Verbatim port of upstream motion
@@ -145,15 +145,17 @@ test('Closing: the lightbox is held while the gallery item animates home, then r
     await page.locator('#item-child').click()
     await page.waitForTimeout(1300)
 
-    const { frames, hits } = await recordPainted(
+    const recording = await recordPainted(
         page,
         () => page.locator('#overlay').click(),
         900,
         [],
         ['#parent', '#item-parent']
     )
+    const { frames } = recording
     expect(frames.length).toBeGreaterThan(0)
-    const judged = hits.filter((hit) => hit.t >= 50 && hit.t <= 850)
+    // Timed from when the click landed, not when it was sent (slow runners).
+    const judged = sinceClick(recording).filter((hit) => hit.t >= 50 && hit.t <= 850)
     expect(judged.length).toBeGreaterThan(20)
     const widths: number[] = []
     for (const hit of judged) {

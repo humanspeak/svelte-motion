@@ -11,6 +11,7 @@ import {
     type EffectTest,
     type ElementOrSelector
 } from 'motion-dom'
+import { withSVGLengthUnits } from './svg.js'
 import type { AnyMotionValue } from './transform.svelte.js'
 
 /**
@@ -65,7 +66,8 @@ export interface AnimateEffect<Subject extends object = object> extends Effect<S
  * Pass `test` and `read` to get an {@link AnimateEffect} that can be
  * registered with `animate.addEffect()`.
  *
- * @param addValue Binds one key to the subject's shared `MotionValueState`.
+ * @param addValue Binds one key to the subject's shared `MotionNode` (what
+ * `state()` returns; read a bound value with `getValue(key)`).
  * @param options `test` / `read` to claim subjects for `animate()`, and
  * `step` to choose the frameloop phase writes land in (default `frame.render`;
  * use `frame.preRender` when your own render loop runs in `frame.render`).
@@ -159,8 +161,9 @@ export const propEffect = propEffectCore as typeof propEffectCore &
 
 /**
  * Bind motion values to SVG attributes (with SVG-specific handling).
- * Identical to motion's `svgEffect` at runtime, re-typed to accept
- * augmented values.
+ * Motion's `svgEffect`, re-typed to accept augmented values. Loading it gives
+ * `cx`, `cy`, `r`, `rx` and `ry` a `px` unit so Firefox applies them (see
+ * {@link withSVGLengthUnits}).
  *
  * @param subject SVG element(s) or a CSS selector.
  * @param values Map of attribute names to motion values.
@@ -170,4 +173,4 @@ export const propEffect = propEffectCore as typeof propEffectCore &
  * svgEffect(path, { pathLength: progress })
  * ```
  */
-export const svgEffect: ElementEffect = svgEffectCore as ElementEffect
+export const svgEffect: ElementEffect = withSVGLengthUnits(svgEffectCore) as ElementEffect

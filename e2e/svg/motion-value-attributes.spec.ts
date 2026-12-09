@@ -6,17 +6,16 @@ const ROUTE = '/tests/svg/motion-value-attributes'
  * A MotionValue bound to an SVG presentation attribute must be subscribed to,
  * not spread raw onto the element (which stringifies as `[object Object]`).
  *
- * Upstream parity: bound SVG values render through the `SVGVisualElement`
- * (`buildSVGAttrs` moves every non-transform value into `renderState.attrs`
- * for non-`<svg>` tags; `renderSVG` writes them with `setAttribute`) — the
- * same single ATTRIBUTE channel React framer-motion uses. Transforms stay on
- * the style attribute, also matching upstream.
+ * Upstream parity (Motion 15, `effects/svg/index.ts` @ v15.0.0): a bound value
+ * with a CSS property (`cx`, `r`, `fill`, `stroke-width`, …) is written as an
+ * inline STYLE; path dashes, `attr*` keys, `d` and values with no CSS property
+ * (`x1`, `x2`, `stdDeviation`, `scale`) are ATTRIBUTES. Before there is an
+ * element (SSR, first render) every value but the CSS-only ones renders as an
+ * attribute, as upstream's `getSVGRender` does.
  *
- * Reading `getComputedStyle(el)` remains a valid probe for geometry keys
- * (`cx`, `r`, …): presentation attributes reflect into computed style. What
- * changed with the channel move is the cascade — presentation attributes lose
- * to author CSS where the old inline-style writes won (accepted, documented
- * behavior change matching React framer-motion).
+ * Read style-routed keys with `getComputedStyle(el)`: the inline style holds
+ * the live value, and it beats both the server-rendered attribute and author
+ * CSS.
  */
 
 /** Reads a resolved CSS property, e.g. `cx` -> `"40px"`. */
@@ -38,9 +37,8 @@ const computedNumber = async (locator: Locator, property: string): Promise<numbe
  * `x="25px"` (a valid SVG length). Keys with no entry, like `x2`, `scale` and
  * `stdDeviation`, stay unitless.
  *
- * The SSR seed is different: `computeSSRSVGAttrValues` stringifies the raw
- * MotionValue and never appends a unit, so the server payload carries `x="10"`.
- * Hence `parseFloat` rather than `Number` — it reads both.
+ * The server payload is written by the same function (`buildVisualProps`), so
+ * it carries `x="10px"` too. Hence `parseFloat` rather than `Number`.
  */
 const attrNumber = async (locator: Locator, name: string): Promise<number> =>
     parseFloat((await locator.getAttribute(name)) ?? '')
@@ -423,30 +421,21 @@ test.describe('SVG MotionValue attributes', () => {
         const circle = page.getByTestId('mv-circle')
         await expect(circle).toBeVisible()
 
-        // `cx` is written by the SVGVisualElement on the ATTRIBUTE channel
-        // (`buildSVGAttrs` moves every non-transform value into `attrs`), so its
-        // attribute is EXPECTED to track the MotionValue. What must not happen is
-        // the Svelte attribute SPREAD recomputing: this library's MotionValues are
-        // Svelte-augmented, so a tracked `.get()` inside the spread would make the
-        // whole attrs object a dependency of every value change and rewrite it on
-        // each one — racing the VE for the DOM.
+        // `cx` is written by the node as an inline STYLE (Motion 15), so the style
+        // attribute is EXPECTED to change once per bump. What must not happen is
+        // a second writer: this library's MotionValues are Svelte-augmented, so a
+        // tracked `.get()` in the declarative style slot or the attribute spread
+        // would rewrite them on every change too, racing the node for the DOM.
         //
-        // Probe the intent directly rather than via a frozen-attribute proxy:
-        // count the WRITERS of the attribute channel. Every bump must produce
-        // exactly one `cx` mutation — the VE's. If the spread also tracked the
-        // value it would write `cx` too (from `computeSSRSVGAttrValues`) and every
-        // bump would mutate the attribute twice.
+        // Count the writers: every bump must produce exactly one `style`
+        // mutation, the node's. If the style slot also tracked `cx` it would
+        // rewrite the style attribute too and each bump would mutate it twice.
+        // Bounding the count below `2 * bumps` separates the two and tolerates a
+        // benign extra render.
         //
-        // Measured on this page, 3 bumps: 3 mutations with the `untrack` in
-        // `spreadAttrs` (correct), 6 with it removed. Bounding the count below
-        // `2 * bumps` is what separates them, and tolerates a benign extra render.
-        //
-        // `cy`, `r` and `fill` are static spread-routed attributes on the same
-        // element and must not be touched at all. That check alone is NOT
-        // sufficient — Svelte's spread diffs against its previous values, so a
-        // recomputation that yields unchanged values writes nothing (verified: the
-        // untrack-removed build leaves them untouched too). The count above is the
-        // assertion with teeth; these keep the blast radius honest.
+        // The `cx` ATTRIBUTE is the first-render seed: the node never writes it
+        // and the spread must never re-seed it. `cy`, `r` and `fill` are static
+        // attributes on the same element and must not be touched at all.
         await circle.evaluate((el) => {
             const seen: string[] = []
             const observer = new MutationObserver((records) => {
@@ -471,14 +460,14 @@ test.describe('SVG MotionValue attributes', () => {
             (el) => (el as unknown as { __seen: string[] }).__seen ?? []
         )
 
-        // One writer per change: the observer was live (>= BUMPS) and the spread
-        // did not double up on it (< 2 * BUMPS).
-        const cxWrites = seen.filter((name) => name === 'cx').length
-        expect(cxWrites, 'cx attribute mutations').toBeGreaterThanOrEqual(BUMPS)
-        expect(cxWrites, 'cx attribute mutations').toBeLessThan(2 * BUMPS)
+        // One writer per change: the observer was live (>= BUMPS) and nothing
+        // doubled up on it (< 2 * BUMPS).
+        const styleWrites = seen.filter((name) => name === 'style').length
+        expect(styleWrites, 'style attribute mutations').toBeGreaterThanOrEqual(BUMPS)
+        expect(styleWrites, 'style attribute mutations').toBeLessThan(2 * BUMPS)
 
         // ...and nothing the spread owns was touched.
-        for (const untouched of ['cy', 'r', 'fill']) {
+        for (const untouched of ['cx', 'cy', 'r', 'fill']) {
             expect(
                 seen.filter((name) => name === untouched),
                 `${untouched} mutations`
@@ -509,6 +498,57 @@ test.describe('SVG MotionValue attributes', () => {
 
         // svgEffect owns `x`; the spread must not reset it to the initial seed.
         await expect.poll(async () => attrNumber(rect, 'x'), { timeout: 2000 }).toBe(25)
+    })
+
+    test('an unrelated style change does not erase a style-routed bound value', async ({
+        page
+    }) => {
+        await page.goto(ROUTE)
+        await page.waitForFunction(() => window.MotionIsMounted === true)
+
+        const circle = page.getByTestId('mv-circle')
+        await expect(circle).toBeVisible()
+
+        // Motion 15 writes `cx` as an inline STYLE (`effects/svg/index.ts`
+        // @ v15.0.0). Svelte rewrites the whole style attribute through
+        // `cssText`, so the declarative style slot must carry `cx` or the
+        // rewrite erases it, and the circle falls back to the seeded attribute.
+        await page.getByTestId('bump-cx').click()
+        await expect.poll(async () => computed(circle, 'cx'), { timeout: 5000 }).toBe('60px')
+
+        await page.getByTestId('nudge-circle-style').click()
+        await expect
+            .poll(async () => circle.evaluate((el) => getComputedStyle(el).cursor), {
+                timeout: 2000
+            })
+            .toBe('crosshair')
+
+        expect(await computed(circle, 'cx')).toBe('60px')
+    })
+
+    test('a style rewrite without a props commit keeps a style-routed bound value', async ({
+        page
+    }) => {
+        await page.goto(ROUTE)
+        await page.waitForFunction(() => window.MotionIsMounted === true)
+
+        const circle = page.getByTestId('mv-circle')
+        await expect(circle).toBeVisible()
+
+        await page.getByTestId('bump-cx').click()
+        await expect.poll(async () => computed(circle, 'cx'), { timeout: 5000 }).toBe('60px')
+
+        // A bound style `x` rewrites the style attribute with no props commit,
+        // so nothing re-renders `cx` afterwards. Only the declarative style
+        // slot can keep it.
+        await page.getByTestId('shift-circle').click()
+        await expect
+            .poll(async () => circle.evaluate((el) => getComputedStyle(el).transform), {
+                timeout: 2000
+            })
+            .toBe('matrix(1, 0, 0, 1, 8, 0)')
+
+        expect(await computed(circle, 'cx')).toBe('60px')
     })
 
     test('binds a MotionValue to a filter primitive attribute', async ({ page }) => {
@@ -595,10 +635,11 @@ test.describe('SVG MotionValue attributes', () => {
         expect(ring).not.toMatch(/strokeDashoffset=/)
 
         // Gate ordering: `attrX` must resolve to `x` before dash-casing, never
-        // to the inert `attr-x`.
+        // to the inert `attr-x`. Motion 15's attribute writer applies `x`'s px
+        // default unit on the server too (`getAttrRender`), hence `x="10px"`.
         const rect = html.match(/<rect[^>]*data-testid="attr-rect"[^>]*>/)?.[0]
         expect(rect).toBeTruthy()
-        expect(rect).toMatch(/\sx="[\d.]+"/)
+        expect(rect).toMatch(/\sx="[\d.]+(px)?"/)
         expect(rect).not.toMatch(/attr-x=/)
         expect(rect).not.toMatch(/attrX=/)
     })

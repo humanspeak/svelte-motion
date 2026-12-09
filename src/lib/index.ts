@@ -13,6 +13,8 @@ export type {
 } from '$lib/components/Reorder/types'
 export type { FeatureBundle, LazyFeatureBundle } from '$lib/features'
 export { domAnimation } from '$lib/features/domAnimation'
+export { domDrag } from '$lib/features/domDrag'
+export { domLayout } from '$lib/features/domLayout'
 export { domMax } from '$lib/features/domMax'
 export { domMin } from '$lib/features/domMin'
 export { pinchFeatures } from '$lib/features/pinchFeatures'

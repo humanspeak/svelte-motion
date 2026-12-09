@@ -21,6 +21,27 @@ interface Point {
     y: number
 }
 
+/**
+ * Wait for a keyboard-grabbed card to finish growing to its whileDrag scale
+ * (1.2, 0.2s).
+ *
+ * ArrowRight puts the card in the slot under its centre, which ties exactly
+ * with the centre of the card beside it (upstream `Board.tsx` `isBefore`,
+ * `<=`). Mid-scale, Firefox (and now and then Chromium) reports that centre
+ * 1/120px either side, so the card can land a slot lower. Upstream's
+ * Cypress test sends ArrowRight a command later, usually before the scale
+ * has moved; settled, the tie is exact every time.
+ *
+ * @param page The board page.
+ * @param id The grabbed card's test id.
+ */
+const grabbed = (page: Page, id: string) =>
+    expect
+        .poll(() => page.getByTestId(id).evaluate((el) => el.getBoundingClientRect().height), {
+            intervals: [50]
+        })
+        .toBeCloseTo(60, 2)
+
 const pointer = (page: Page, target: string, type: string, { x, y }: Point) =>
     page.evaluate(
         ([target, type, x, y]) => {
@@ -138,6 +159,57 @@ test.describe('Reorder.Board', () => {
         await expect(drags(page)).toHaveText('1,1')
     })
 
+    // Motion 15.0.0 (upstream 6f20d764b): a pointermove made during the
+    // handoff to another group isn't lost.
+    test('carries on from a move made while the item moves to another group', async ({ page }) => {
+        const d = await centre(page, 'd')
+        const target = { x: d.x, y: d.y + 15 }
+        const moved = { x: d.x + 30, y: d.y + 25 }
+
+        const start = await centre(page, 'a')
+        await pointer(page, 'a', 'pointerdown', start)
+        await moveTo(page, start, { x: start.x + 10, y: start.y }, 2)
+        await page.waitForTimeout(400)
+
+        // Over "doing", then move again once that frame has moved the item
+        // there but before the move is committed
+        await page.evaluate(
+            ([target, moved]) => {
+                const move = ({ x, y }: { x: number; y: number }) =>
+                    document.body.dispatchEvent(
+                        new PointerEvent('pointermove', {
+                            clientX: x,
+                            clientY: y,
+                            isPrimary: true,
+                            bubbles: true,
+                            pointerId: 1,
+                            button: 0,
+                            buttons: 1,
+                            pointerType: 'mouse'
+                        })
+                    )
+                move(target)
+                requestAnimationFrame(() => move(moved))
+            },
+            [target, moved] as const
+        )
+
+        await expect(state(page)).toHaveText('todo:b,c doing:d,a,e done:')
+
+        // It follows that last move, rather than stopping where the move to
+        // "doing" began
+        await expect.poll(() => parentId(page, 'a')).toBe('doing')
+        await expect
+            .poll(async () => {
+                const { x, y } = await centre(page, 'a')
+                return Math.max(Math.abs(x - moved.x), Math.abs(y - moved.y))
+            })
+            .toBeLessThanOrEqual(3)
+
+        await pointer(page, 'body', 'pointerup', moved)
+        await expect(drags(page)).toHaveText('1,1')
+    })
+
     test('moves a grabbed item between groups with the arrow keys', async ({ page }) => {
         const key = (id: string, key: string) =>
             page.getByTestId(id).evaluate((element, key) => {
@@ -152,6 +224,7 @@ test.describe('Reorder.Board', () => {
 
         await page.getByTestId('b').evaluate((element) => (element as HTMLElement).focus())
         await key('b', ' ')
+        await grabbed(page, 'b')
         await key('b', 'ArrowRight')
         await expect(state(page)).toHaveText('todo:a,c doing:d,b,e done:')
 
@@ -175,6 +248,7 @@ test.describe('Reorder.Board', () => {
     }) => {
         await page.getByTestId('a').focus()
         await page.keyboard.press(' ')
+        await grabbed(page, 'a')
         await page.keyboard.press('ArrowRight')
         await expect(state(page)).toHaveText('todo:b,c doing:a,d,e done:')
         await expect.poll(() => parentId(page, 'a')).toBe('doing')

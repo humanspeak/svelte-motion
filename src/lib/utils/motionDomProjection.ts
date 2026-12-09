@@ -35,7 +35,9 @@ import {
     type ScrollBasis
 } from './scrollBasis'
 
-type ProjectionVisualElement = VisualElement & {
+// `any`: VisualElement<T> is invariant in T (BindValue<T>), as upstream types it in create-projection-node.ts:303 @ v15.0.0
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type ProjectionVisualElement = VisualElement<any> & {
     latestValues: ResolvedValues
     projection?: IProjectionNode<HTMLElement>
 }
@@ -246,7 +248,18 @@ export type SnapshotVelocitySource = {
     edgeVelocity?: (index: number) => number
     relativeTarget?: unknown
     relativeVelocity?: number[]
-    motionValue?: { getVelocity(): number }
+    /**
+     * The node's layout progress value, read through its last two frames as
+     * upstream's `updateSnapshot()` does (create-projection-node.ts:1235-1246
+     * @ v15.0.0). motion-dom types `prevFrameValue` as private, so callers
+     * hand the node over through a cast. Re-check these fields on each bump.
+     */
+    motionValue?: {
+        current: number
+        prevFrameValue?: number
+        updatedAt: number
+        prevUpdatedAt?: number
+    }
     options: {
         visualElement?: { getValue(key: string): { getVelocity(): number } | undefined }
     }
@@ -255,7 +268,7 @@ export type SnapshotVelocitySource = {
 /**
  * How fast a projection node is moving, in the shape motion-dom stores on a
  * snapshot. A port of `updateSnapshot()`'s velocity block
- * (create-projection-node.ts 1059-1091 @ v14.14.0) for the snapshots this
+ * (create-projection-node.ts 1206-1260 @ v15.0.0) for the snapshots this
  * adapter builds itself, which motion-dom's `updateSnapshot()` never sees.
  *
  * @param node The projection node the snapshot describes.
@@ -281,11 +294,20 @@ export const readSnapshotVelocity = (
     if (isRunning && node.relativeTarget) {
         result.relativeVelocity = node.relativeVelocity?.slice() || []
     }
-    const progress = (edges && node.motionValue?.getVelocity()) || 0
+    // Worked out from the value's last two frames, as its own getVelocity()
+    // reads 0 once the last frame is 30ms old, which a slow frame or a long
+    // flush before this snapshot can pass. NaN before its second frame. In
+    // progress (0-1000) per ms, which is edge px per second.
+    const value = node.motionValue
+    const progress =
+        (edges &&
+            value &&
+            (value.current - value.prevFrameValue!) / (value.updatedAt - value.prevUpdatedAt!)) ||
+        0
     const velocity = [0, 1, 2, 3, 4, 5].map(
         (i) =>
             (i < 4
-                ? edges && (node.edgeValues ? node.edgeVelocity!(i) : (-edges[i] * progress) / 1000)
+                ? edges && (node.edgeValues ? node.edgeVelocity!(i) : -edges[i] * progress)
                 : visualElement?.getValue(i < 5 ? 'x' : 'y')?.getVelocity()) || 0
     )
     if (velocity.some(Boolean)) result.velocity = velocity
@@ -1214,14 +1236,69 @@ export class MotionDomProjectionAdapter {
     /** Re-point the node, its renderer and this adapter at `clone`; defer `unmount()`. */
     private rehome(original: HTMLElement, clone: HTMLElement): void {
         this.projection.instance = clone
-        this.visualElement.current = clone
-        visualElementStore.delete(original)
-        visualElementStore.set(clone, this.visualElement)
+        MotionDomProjectionAdapter.moveVisualElementTo(this.visualElement, original, clone)
         const self = MotionDomProjectionAdapter
         if (self.byElement.get(original) === this) self.byElement.delete(original)
         self.byElement.set(clone, this)
         this.element = clone
         this.handOff = { original, unmountRequested: false }
+    }
+
+    /**
+     * Move a mounted VisualElement from one element to another (an exit
+     * clone), so its values write to the new element. Every change of a
+     * VisualElement's `current` goes through here.
+     *
+     * Motion 15 captures the element in each value's write function when the
+     * value is bound (`HTMLVisualElement.bind = addStyleValue`,
+     * render/html/HTMLVisualElement.ts:91; `getStyleRender`,
+     * effects/style/index.ts @ v15.0.0), so re-pointing `current` alone
+     * leaves them writing to `from`. Upstream's `adoptElement`
+     * (animation/animate/element.ts:117) moves values between nodes on one
+     * element, not one node to another element, so it doesn't apply. This
+     * tears the bindings down as `VisualElement.unmount` does
+     * (render/VisualElement.ts:465-480), including the shared `transform` /
+     * `origin` renders cached in `shared`, then binds every value to `to` as
+     * `mount` does (:426) and writes them all. A transform group stays keyed
+     * by `from`: the presence code moves its compositor animations to the
+     * clone itself (`continueAnimationsOnClone`).
+     *
+     * @param visualElement The mounted VisualElement to move.
+     * @param from The element it is bound to now.
+     * @param to The element to bind it to.
+     * @returns Nothing.
+     *
+     * @example
+     * ```ts
+     * MotionDomProjectionAdapter.moveVisualElementTo(visualElement, original, clone)
+     * ```
+     */
+    static moveVisualElementTo(
+        visualElement: ProjectionVisualElement,
+        from: Element,
+        to: Element
+    ): void {
+        // `bindings`, `stop` and `bindValue` are protected, and `numPending`
+        // internal, on `MotionNode` (node/MotionNode.ts @ v15.0.0).
+        type NodeBinding = { render?: unknown }
+        const node = visualElement as unknown as {
+            bindings: Record<string, NodeBinding | undefined>
+            numPending: number
+            stop(binding: NodeBinding): void
+            bindValue(key: string, value?: unknown): void
+        }
+        for (const binding of Object.values(node.bindings)) {
+            if (binding) node.stop(binding)
+        }
+        node.bindings = {}
+        visualElement.shared = undefined
+        node.numPending = 0
+        visualElement.isAllPending = false
+        visualElement.current = to
+        if (visualElementStore.get(from) === visualElement) visualElementStore.delete(from)
+        visualElementStore.set(to, visualElement)
+        visualElement.values.forEach((value, key) => node.bindValue(key, value))
+        visualElement.render()
     }
 
     /** The hold ending a hand-off: disarms the release and runs a deferred unmount. */
@@ -1427,7 +1504,7 @@ export class MotionDomProjectionAdapter {
             latestValues: { ...projection.latestValues },
             source: projection.id
         }
-        // `updateSnapshot()` (1059-1091 @ v14.14.0) records the departing
+        // `updateSnapshot()` (1206-1260 @ v15.0.0) records the departing
         // lead's velocity, which `setAnimationOrigin` hands to a shared
         // layout animation (the throw).
         recordSnapshotVelocity(projection)
@@ -2769,7 +2846,7 @@ export class MotionDomProjectionAdapter {
      * This node's on-screen box and velocity, captured now, while the node is
      * mid a layout animation. Upstream's `willUpdate()` → `updateSnapshot()`
      * measures the element as painted, with its velocity, before anything
-     * else runs (create-projection-node.ts:1046-1091 @ v14.14.0); its
+     * else runs (create-projection-node.ts:931-1004, 1206-1260 @ v15.0.0); its
      * `update()` flushes the frame steps only afterwards, to measure the new
      * layout. A caller that flushes the frameloop before committing must call
      * this before the flush: the flush ticks the running animation to now,

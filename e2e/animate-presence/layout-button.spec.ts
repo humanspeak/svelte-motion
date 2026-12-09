@@ -991,16 +991,18 @@ test.describe('AnimatePresence layout button dogfood', () => {
             await expect(button).toHaveAttribute('data-is-loaded', 'ready', { timeout: 3000 })
             await expectReadyCopyState(page, prefix)
 
-            const clickedAt = Date.now()
+            const sentAt = Date.now()
             await button.click()
             await expect(page.getByTestId(`${prefix}-copied-presence-state`)).toBeVisible({
                 timeout: 2500
             })
             await expect(button).toContainText('copied')
 
+            // A slow runner lands the click well after `sentAt`, so start 400ms
+            // early and sample until the exit has finished.
             const resetDelayMs = prefix === 'wait' ? 5200 : 3200
-            const elapsedSinceClick = Date.now() - clickedAt
-            await page.waitForTimeout(Math.max(0, resetDelayMs - elapsedSinceClick - 60))
+            const elapsedSinceClick = Date.now() - sentAt
+            await page.waitForTimeout(Math.max(0, resetDelayMs - elapsedSinceClick - 400))
 
             const samples = await page.evaluate(async (testIdPrefix) => {
                 const samples: Array<{
@@ -1010,6 +1012,7 @@ test.describe('AnimatePresence layout button dogfood', () => {
                     time: number
                 }> = []
                 const started = performance.now()
+                let goneFrames = 0
 
                 return await new Promise<typeof samples>((resolve) => {
                     const frame = () => {
@@ -1039,7 +1042,12 @@ test.describe('AnimatePresence layout button dogfood', () => {
                             })
                         }
 
-                        if (performance.now() - started < 260) requestAnimationFrame(frame)
+                        // Done once the label has been gone for a few frames
+                        // after being seen (the exit finished), or at 2.5s.
+                        const seen = samples.length > 0
+                        goneFrames = seen && copiedStates.length === 0 ? goneFrames + 1 : 0
+                        if (goneFrames < 3 && performance.now() - started < 2500)
+                            requestAnimationFrame(frame)
                         else resolve(samples)
                     }
                     requestAnimationFrame(frame)

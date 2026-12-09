@@ -1,4 +1,4 @@
-import { isMotionValue } from 'motion-dom'
+import { bindAccelerate, isMotionValue } from 'motion-dom'
 import { flushSync } from 'svelte'
 import { get } from 'svelte/store'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -295,6 +295,15 @@ describe('utils/scroll - useScroll', () => {
         expect(ctx.scrollXProgress.accelerate?.keyframes).toEqual([0, 1])
         expect(ctx.scrollXProgress.accelerate?.duration).toBe(1)
         expect(typeof ctx.scrollXProgress.accelerate?.factory).toBe('function')
+    })
+
+    it("attaches motion-dom's bindAccelerate so styles bind to a native timeline (Motion 15)", () => {
+        // Motion 15 VisualElement.bindValue only takes the native-timeline path
+        // when accelerate.bind is set; upstream use-scroll.ts sets bindAccelerate.
+        supportsScrollTimelineMock.mockReturnValue(true)
+        const ctx = inRoot(() => useScroll())
+        expect(ctx.scrollYProgress.accelerate?.bind).toBe(bindAccelerate)
+        expect(ctx.scrollXProgress.accelerate?.bind).toBe(bindAccelerate)
     })
 
     it('does not set accelerate for a page offset (a ScrollTimeline has no offset)', () => {

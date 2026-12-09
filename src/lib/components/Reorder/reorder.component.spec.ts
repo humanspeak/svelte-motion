@@ -6,6 +6,7 @@ import ClickAfterDragHarness from './__tests__/ClickAfterDragHarness.svelte'
 import DetectedAxisHarness from './__tests__/DetectedAxisHarness.svelte'
 import ItemOutsideGroup from './__tests__/ItemOutsideGroup.svelte'
 import ReorderHarness from './__tests__/ReorderHarness.svelte'
+import { readTranslate } from './__tests__/translate'
 
 // jsdom has no ResizeObserver; the items' `layout` prop observes one.
 class FakeResizeObserver {
@@ -145,6 +146,18 @@ describe('Reorder.Group / Reorder.Item', () => {
     })
 
     it('keeps the active pointer session alive when the group axis changes', async () => {
+        // Browser-like boxes that include the inline translate. Motion 15
+        // measures a dragged node when an update starts (`snapshotDragged`,
+        // c4eee4ecf) and removes its transform from the box, so jsdom's
+        // transform-blind zero boxes would read as a layout move of -x.
+        vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+            this: HTMLElement
+        ) {
+            if (!this.dataset.testid?.startsWith('item-')) return new DOMRect()
+            const index = Array.from(this.parentElement?.children ?? []).indexOf(this)
+            const { x, y } = readTranslate(this.style)
+            return new DOMRect(index * 100 + x, y, 100, 100)
+        })
         const result = render(ReorderHarness, {
             props: { axis: 'x', values: [0, 1, 2] }
         })

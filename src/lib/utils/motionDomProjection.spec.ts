@@ -3225,12 +3225,21 @@ describe('MotionDomProjectionAdapter.seedOwnSnapshotFromCache (plan 015c)', () =
 })
 
 /**
- * Layout velocity (Motion 14.13, plan 003 of motion-14-14-0): the port of
- * `updateSnapshot()`'s velocity block (create-projection-node.ts 1059-1091 @
- * v14.14.0) for the snapshots the adapter builds by hand.
+ * Layout velocity (Motion 14.13, plan 003 of motion-14-14-0; last two frames
+ * from Motion 15): the port of `updateSnapshot()`'s velocity block
+ * (create-projection-node.ts 1206-1260 @ v15.0.0) for the snapshots the
+ * adapter builds by hand.
  */
 describe('readSnapshotVelocity', () => {
     const value = (velocity: number) => ({ getVelocity: () => velocity })
+    // A progress value whose last two frames, 16ms apart, move it at
+    // `perMs` progress per ms.
+    const progressValue = (perMs: number) => ({
+        current: 500 + perMs * 16,
+        prevFrameValue: 500,
+        updatedAt: 1016,
+        prevUpdatedAt: 1000
+    })
     const fakeNode = (
         fields: Partial<SnapshotVelocitySource> = {},
         values: Record<string, number> = {}
@@ -3252,16 +3261,34 @@ describe('readSnapshotVelocity', () => {
         const node = fakeNode({
             ...running,
             animationEdges: [10, 20, 30, 40],
-            motionValue: value(500)
+            motionValue: progressValue(0.5)
         })
         expect(readSnapshotVelocity(node).velocity).toEqual([-5, -10, -15, -20, 0, 0])
+    })
+
+    it("reads the progress velocity from the value's last two frames after a long frame", () => {
+        // getVelocity() reads 0 once the last frame is over 30ms old; the
+        // last two frames still say the value moved 100 in 16ms.
+        const staleValue = {
+            current: 600,
+            prevFrameValue: 500,
+            updatedAt: 1000,
+            prevUpdatedAt: 984,
+            getVelocity: () => 0
+        }
+        const node = fakeNode({
+            ...running,
+            animationEdges: [10, 0, 0, 0],
+            motionValue: staleValue
+        })
+        expect(readSnapshotVelocity(node).velocity?.[0]).toBe(-10 * (100 / 16))
     })
 
     it('reads each edge velocity from the edge values when they exist', () => {
         const node = fakeNode({
             ...running,
             animationEdges: [10, 20, 30, 40],
-            motionValue: value(500),
+            motionValue: progressValue(0.5),
             edgeValues: [0, 0, 0, 0],
             edgeVelocity: (i: number) => i + 1
         })
@@ -3272,7 +3299,7 @@ describe('readSnapshotVelocity', () => {
         const paused = fakeNode({
             currentAnimation: { state: 'paused' },
             animationEdges: [10, 20, 30, 40],
-            motionValue: value(500)
+            motionValue: progressValue(0.5)
         })
         expect(readSnapshotVelocity(paused)).toEqual({})
 
@@ -3280,7 +3307,7 @@ describe('readSnapshotVelocity', () => {
             {
                 currentAnimation: { state: 'paused' },
                 animationEdges: [10, 20, 30, 40],
-                motionValue: value(500)
+                motionValue: progressValue(0.5)
             },
             { x: 300 }
         )

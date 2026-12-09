@@ -4,56 +4,16 @@
 import { camelCaseAttributes, camelToDash, motionValue } from 'motion-dom'
 import { describe, expect, it } from 'vitest'
 import {
-    computeNormalizedSVGInitialAttrs,
-    computeSSRSVGAttrValues,
-    computeSSRSVGStyleValues,
+    buildSVGFirstRenderProps,
+    ensureSVGLengthUnits,
     extractSVGMotionValueAttributes,
     isSVGMotionValueAttribute,
+    isSVGStyleKey,
     resolveSVGAttrKey,
     resolveSVGTagName,
     SVG_TAG_CASING,
     SVG_TAGS
 } from './svg'
-
-describe('svg utilities', () => {
-    // The SVGPathElement fixture and its `setAttribute` spy lived here for the
-    // deleted `transformSVGPathProperties` family, which wrote attributes to a
-    // live element. `buildSVGPath` composes them into the VE's render state
-    // instead, so nothing left in this block needs a DOM node.
-
-    describe('computeNormalizedSVGInitialAttrs', () => {
-        it('should return null if no path props are present', () => {
-            expect(computeNormalizedSVGInitialAttrs({ opacity: 1 })).toBeNull()
-        })
-
-        it('should compute normalized attrs when pathLength is present', () => {
-            const res = computeNormalizedSVGInitialAttrs({ pathLength: 0.25 })
-            expect(res).toEqual({
-                pathLength: '1',
-                'stroke-dasharray': '0.25 1',
-                'stroke-dashoffset': '0'
-            })
-        })
-
-        it('should compute dashoffset from negative pathOffset', () => {
-            const res = computeNormalizedSVGInitialAttrs({ pathLength: 1, pathOffset: 0.5 })
-            expect(res).toEqual({
-                pathLength: '1',
-                'stroke-dasharray': '1 1',
-                'stroke-dashoffset': '-0.5'
-            })
-        })
-
-        it('should respect explicit pathSpacing', () => {
-            const res = computeNormalizedSVGInitialAttrs({ pathLength: 0.5, pathSpacing: 0.25 })
-            expect(res).toEqual({
-                pathLength: '1',
-                'stroke-dasharray': '0.5 0.25',
-                'stroke-dashoffset': '0'
-            })
-        })
-    })
-})
 
 describe('resolveSVGTagName', () => {
     it('should restore the spec casing of filter primitives', () => {
@@ -330,145 +290,237 @@ describe('filter-primitive attributes', () => {
         expect(motionValueAttrs).toEqual({ custom })
         expect(staticAttrs).toEqual({})
     })
-
-    it('should SSR filter keys with their camelCase names preserved', () => {
-        const { motionValueAttrs } = extractSVGMotionValueAttributes({
-            stdDeviation: motionValue(4),
-            dx: motionValue(3)
-        })
-
-        expect(computeSSRSVGAttrValues(motionValueAttrs)).toEqual({
-            stdDeviation: '4',
-            dx: '3'
-        })
-    })
 })
 
-describe('computeSSRSVGAttrValues', () => {
-    it('should render the current value of each MotionValue as a string', () => {
-        expect(computeSSRSVGAttrValues({ cx: motionValue(10), r: motionValue(4.5) })).toEqual({
-            cx: '10',
-            r: '4.5'
-        })
+/**
+ * Renders a first-render result as an SVG start tag, the shape of upstream's
+ * `renderToStaticMarkup` golden strings. Inline style is compacted (`a: b; c: d`
+ * -> `a:b;c:d`) to match React's serialization; nothing else is adjusted.
+ */
+const renderTag = (
+    tag: string,
+    { attrs, style }: { attrs: Record<string, string>; style: string },
+    staticAttrs: Record<string, string> = {}
+) => {
+    const parts = Object.entries({ ...staticAttrs, ...attrs }).map(([k, v]) => `${k}="${v}"`)
+    if (style) parts.push(`style="${style.replace(/:\s+/g, ':').replace(/;\s+/g, ';')}"`)
+    return `<${tag}${parts.length ? ` ${parts.join(' ')}` : ''}></${tag}>`
+}
+
+describe('buildSVGFirstRenderProps', () => {
+    it('keeps SVG lengths unitless as attributes once their px style unit is installed', () => {
+        // The SVG VisualElement installs px units for cx/cy/r/rx/ry (for
+        // Firefox, which drops a unitless length in CSS) before the client's
+        // first render. The attributes must still match the server's, which
+        // writes upstream's unitless `cx="100"`.
+        ensureSVGLengthUnits()
+        const { attrs } = buildSVGFirstRenderProps(
+            { cx: 100, cy: 50, r: 5, rx: 6, ry: 7 },
+            'ellipse'
+        )
+        expect(attrs).toMatchObject({ cx: '100', cy: '50', r: '5', rx: '6', ry: '7' })
     })
 
-    it('should leave Motion CSS channels out of the attribute spread', () => {
-        expect(
-            computeSSRSVGAttrValues({
-                opacity: motionValue(0.5),
-                transform: motionValue('translateX(10px)'),
-                clipPath: motionValue('inset(10%)'),
-                filter: motionValue('blur(2px)'),
-                fill: motionValue('red')
+    describe('upstream SSR goldens (framer-motion ssr.test.tsx "correctly renders SVG" @ v15.0.0)', () => {
+        it('renders a circle with attribute values, path dashes and a fill-box transform', () => {
+            // <motion.circle cx={motionValue(100)} initial={{ strokeWidth: 10 }}
+            //   style={{ background: "#fff", pathLength: motionValue(0.5), x: 100 }} />
+            const result = buildSVGFirstRenderProps(
+                { cx: 100, pathLength: 0.5, x: 100, strokeWidth: 10 },
+                'circle',
+                { style: 'background: #fff' }
+            )
+
+            expect(renderTag('circle', result)).toBe(
+                '<circle cx="100" stroke-width="10" pathLength="1" stroke-dasharray="0.5 0.5" style="background:#fff;transform:translateX(100px);transform-origin:50% 50%;transform-box:fill-box"></circle>'
+            )
+        })
+
+        it('renders a rect whose transform is at its default as transform none', () => {
+            // <motion.rect initial={{ x: 0 }} animate={{ x: 100 }} mask=""
+            //   style={{ background: "#fff" }} className="test" />
+            const result = buildSVGFirstRenderProps({ x: 0 }, 'rect', { style: 'background: #fff' })
+
+            expect(renderTag('rect', result, { mask: '', class: 'test' })).toBe(
+                '<rect mask="" class="test" style="background:#fff;transform:none;transform-origin:50% 50%;transform-box:fill-box"></rect>'
+            )
+        })
+
+        it("keeps the user's transform-box", () => {
+            // <motion.path initial={{ x: 0 }} animate={{ x: 100 }} mask=""
+            //   style={{ background: "#fff", transformBox: "view-box" }} className="test" />
+            const result = buildSVGFirstRenderProps({ x: 0 }, 'path', {
+                style: 'background: #fff; transform-box: view-box'
             })
-        ).toEqual({ fill: 'red' })
+
+            expect(renderTag('path', result, { mask: '', class: 'test' })).toBe(
+                '<path mask="" class="test" style="background:#fff;transform-box:view-box;transform:none;transform-origin:50% 50%"></path>'
+            )
+        })
     })
 
-    it('should resolve attr-prefixed keys to their attribute names', () => {
-        expect(
-            computeSSRSVGAttrValues({ attrX: motionValue(3), attrScale: motionValue(2) })
-        ).toEqual({ x: '3', scale: '2' })
-    })
-
-    it('should emit kebab-case DOM names for hyphenated camelCase keys', () => {
-        // SVG attribute names are case-sensitive: a `strokeDashoffset` attribute is
-        // inert, so the value would flash on hydration.
-        expect(
-            computeSSRSVGAttrValues({
-                strokeDashoffset: motionValue(4),
-                stopColor: motionValue('red')
+    describe('path drawing', () => {
+        it('spaces the dash 1 - pathLength by default, so dashes loop seamlessly', () => {
+            expect(buildSVGFirstRenderProps({ pathLength: 0.25 }, 'path').attrs).toEqual({
+                pathLength: '1',
+                'stroke-dasharray': '0.25 0.75'
             })
-        ).toEqual({ 'stroke-dashoffset': '4', 'stop-color': 'red' })
-    })
+        })
 
-    it('should leave already-kebab keys untouched', () => {
-        expect(computeSSRSVGAttrValues({ 'stroke-width': motionValue(2) })).toEqual({
-            'stroke-width': '2'
+        it('respects an explicit pathSpacing', () => {
+            expect(
+                buildSVGFirstRenderProps({ pathLength: 0.5, pathSpacing: 0.25 }, 'path').attrs
+            ).toEqual({ pathLength: '1', 'stroke-dasharray': '0.5 0.25' })
+        })
+
+        it('writes stroke-dashoffset only when pathOffset has a value', () => {
+            expect(
+                buildSVGFirstRenderProps({ pathLength: 1, pathOffset: 0.5 }, 'path').attrs
+            ).toEqual({
+                pathLength: '1',
+                'stroke-dasharray': '1 0',
+                'stroke-dashoffset': '-0.5'
+            })
+        })
+
+        it('draws the whole path when only pathOffset is set', () => {
+            // A bare `initial={{ pathOffset: 0.2 }}` used to hide the path: the
+            // old helper defaulted pathLength to 0. Upstream writes no dash array.
+            expect(buildSVGFirstRenderProps({ pathOffset: 0.2 }, 'path').attrs).toEqual({
+                pathLength: '1',
+                'stroke-dashoffset': '-0.2'
+            })
+        })
+
+        it('renders nothing for an element without path values', () => {
+            expect(buildSVGFirstRenderProps({ opacity: 1 }, 'path').attrs).toEqual({})
         })
     })
 
-    it('should preserve camelCase attribute names that must stay camelCase', () => {
-        // motion-dom's `camelCaseAttributes` set: naive dash-casing would emit the
-        // inert `view-box`.
-        expect(computeSSRSVGAttrValues({ viewBox: motionValue('0 0 10 10') })).toEqual({
-            viewBox: '0 0 10 10'
+    describe('attributes on tags other than <svg>', () => {
+        it('renders geometry and paint values as attributes', () => {
+            expect(buildSVGFirstRenderProps({ cx: 10, r: 4.5, fill: 'red' }, 'circle')).toEqual({
+                attrs: { cx: '10', r: '4.5', fill: 'red' },
+                style: ''
+            })
+        })
+
+        it('renders the CSS-only values as styles', () => {
+            const result = buildSVGFirstRenderProps(
+                {
+                    opacity: 0.5,
+                    clipPath: 'inset(10%)',
+                    filter: 'blur(2px)',
+                    offsetDistance: '25%',
+                    fill: 'red'
+                },
+                'rect'
+            )
+
+            expect(result.attrs).toEqual({ fill: 'red' })
+            expect(result.style).toBe(
+                'opacity: 0.5; clip-path: inset(10%); filter: blur(2px); offset-distance: 25%'
+            )
+        })
+
+        it('strips the attr prefix and applies the default unit', () => {
+            // `getAttrRender(element, node, "attrX", "x")`: `x` is a px type.
+            expect(
+                buildSVGFirstRenderProps({ attrX: 3, attrY: 4, attrScale: 2 }, 'rect').attrs
+            ).toEqual({ x: '3px', y: '4px', scale: '2' })
+        })
+
+        it('emits dash-cased DOM names for camelCase keys', () => {
+            // SVG attribute names are case-sensitive: `strokeDashoffset` is inert.
+            expect(
+                buildSVGFirstRenderProps(
+                    { strokeDashoffset: 4, stopColor: 'red', 'stroke-width': 2 },
+                    'circle'
+                ).attrs
+            ).toEqual({ 'stroke-dashoffset': '4', 'stop-color': 'red', 'stroke-width': '2' })
+        })
+
+        it("keeps motion-dom's camelCase attribute names", () => {
+            // Guards against a hand-written allowlist: these survive only if
+            // motion-dom's own `camelCaseAttributes` is the gate.
+            expect(
+                buildSVGFirstRenderProps(
+                    { stdDeviation: 2, baseFrequency: 0.05, numOctaves: 3 },
+                    'fegaussianblur'
+                ).attrs
+            ).toEqual({ stdDeviation: '2', baseFrequency: '0.05', numOctaves: '3' })
+        })
+
+        it('omits values that are null or undefined', () => {
+            expect(buildSVGFirstRenderProps({ cx: null, cy: undefined }, 'circle').attrs).toEqual(
+                {}
+            )
+        })
+
+        it('renders d as an attribute', () => {
+            expect(buildSVGFirstRenderProps({ d: 'M0 0L10 10' }, 'path').attrs).toEqual({
+                d: 'M0 0L10 10'
+            })
         })
     })
 
-    it('should strip the attr prefix BEFORE applying the casing gate', () => {
-        // Plan 002 amendment, normative point 4. `attrX` is not in
-        // `camelCaseAttributes`, so gating first dash-cases it to the inert
-        // `attr-x`. Upstream's `buildSVGAttrs` destructures attrX/attrY/attrScale
-        // into attrs.x/y/scale *before* `renderSVG` applies the gate
-        // (build-attrs.ts:23-25,82-85 -> render.ts:15-19).
-        const attrs = computeSSRSVGAttrValues({
-            attrX: motionValue(3),
-            attrY: motionValue(4),
-            attrScale: motionValue(2)
-        })
+    describe('the <svg> tag', () => {
+        it('renders every value but viewBox as a style, with no fill-box', () => {
+            const result = buildSVGFirstRenderProps(
+                { x: 20, opacity: 0.5, viewBox: '0 0 10 10' },
+                'svg'
+            )
 
-        expect(attrs).toEqual({ x: '3', y: '4', scale: '2' })
-        expect(attrs).not.toHaveProperty('attr-x')
-        expect(attrs).not.toHaveProperty('attr-y')
-        expect(attrs).not.toHaveProperty('attr-scale')
-    })
-
-    it('should honor upstream camelCase entries beyond the ones we hand-picked', () => {
-        // Guards against vendoring a hand-written copy of the allowlist: these
-        // filter-primitive keys only survive if motion-dom's own
-        // `camelCaseAttributes` is the gate (camel-case-attrs.ts:4-28).
-        //
-        // Routed through `extractSVGMotionValueAttributes` on purpose. Handing the
-        // keys straight to the SSR helper bypasses classification, which is how a
-        // filter primitive rendering `[object Object]` survived a fully green suite.
-        const { motionValueAttrs } = extractSVGMotionValueAttributes({
-            stdDeviation: motionValue(2),
-            baseFrequency: motionValue(0.05),
-            numOctaves: motionValue(3)
-        })
-
-        expect(computeSSRSVGAttrValues(motionValueAttrs)).toEqual({
-            stdDeviation: '2',
-            baseFrequency: '0.05',
-            numOctaves: '3'
+            expect(result.attrs).toEqual({ viewBox: '0 0 10 10' })
+            expect(result.style).toBe('opacity: 0.5; transform: translateX(20px)')
         })
     })
 
-    it('should never emit [object Object]', () => {
-        const attrs = computeSSRSVGAttrValues({ cx: motionValue(10), attrY: motionValue(2) })
-        for (const value of Object.values(attrs)) {
+    it('applies a transformTemplate even without transforms', () => {
+        const result = buildSVGFirstRenderProps({}, 'rect', {
+            transformTemplate: () => 'rotate(45deg)'
+        })
+
+        expect(result.style).toContain('transform: rotate(45deg)')
+    })
+
+    it('never emits [object Object]', () => {
+        const { attrs, style } = buildSVGFirstRenderProps({ cx: 10, attrY: 2 }, 'circle')
+        for (const value of [...Object.values(attrs), style]) {
             expect(value).not.toContain('[object Object]')
         }
     })
-
-    it('should omit attributes whose current value is null or undefined', () => {
-        expect(
-            computeSSRSVGAttrValues({ cx: motionValue(null), cy: motionValue(undefined) })
-        ).toEqual({})
-    })
-
-    it('should return an empty object when there are no MotionValue attrs', () => {
-        expect(computeSSRSVGAttrValues({})).toEqual({})
-    })
 })
 
-describe('computeSSRSVGStyleValues', () => {
-    it('should seed the Motion SVG CSS channels and exclude paint attributes', () => {
-        expect(
-            computeSSRSVGStyleValues({
-                opacity: motionValue(0.5),
-                transform: motionValue('translateX(10px)'),
-                offsetDistance: motionValue('25%'),
-                clipPath: motionValue('inset(10%)'),
-                filter: motionValue('blur(2px)'),
-                fill: motionValue('red')
-            })
-        ).toEqual({
-            opacity: 0.5,
-            transform: 'translateX(10px)',
-            offsetDistance: '25%',
-            clipPath: 'inset(10%)',
-            filter: 'blur(2px)'
-        })
+describe('isSVGStyleKey', () => {
+    const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle')
+    const stop = document.createElementNS('http://www.w3.org/2000/svg', 'stop')
+
+    it('routes transforms, origins and CSS variables to style without an element', () => {
+        for (const key of ['x', 'rotate', 'originX', '--hue', 'opacity', 'clipPath']) {
+            expect(isSVGStyleKey(key, undefined), key).toBe(true)
+        }
+    })
+
+    it('keeps everything else on the attribute channel without an element', () => {
+        expect(isSVGStyleKey('cx', undefined)).toBe(false)
+        expect(isSVGStyleKey('fill', null)).toBe(false)
+    })
+
+    it("asks the mounted element's style which keys are CSS properties", () => {
+        // jsdom's CSSStyleDeclaration knows `fill`; a browser also knows `cx`.
+        expect(isSVGStyleKey('fill', circle)).toBe('fill' in circle.style)
+        expect(isSVGStyleKey('x1', circle)).toBe(false)
+    })
+
+    it('never styles path dashes, attr-prefixed keys or d', () => {
+        for (const key of ['pathLength', 'pathOffset', 'pathSpacing', 'attrX', 'attrScale', 'd']) {
+            expect(isSVGStyleKey(key, circle), key).toBe(false)
+        }
+    })
+
+    it('treats offset on a gradient stop as its attribute', () => {
+        Object.defineProperty(stop.style, 'offset', { value: '', configurable: true })
+        expect(isSVGStyleKey('offset', stop)).toBe(false)
     })
 })

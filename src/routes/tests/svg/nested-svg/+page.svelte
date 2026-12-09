@@ -1,24 +1,22 @@
 <!--
 @component
-Root-`<svg>` parity pins (upstream framer-motion behavior, operator-ruled
-2026-07-25 — see issue #456 for the post-1.x enhancement):
+Root-`<svg>` parity pins (upstream framer-motion behavior):
 
 - A bound `x` on `<motion.svg>` animates as a CSS TRANSFORM (`translateX`),
-  not the `x` geometry attribute — `buildSVGAttrs` treats the root `<svg>`
-  tag as HTML-like.
-- A bound `attrX` on `<motion.svg>` is a DOCUMENTED NO-OP: the renderer
-  early-returns for root `<svg>` tags before the attrX → attribute copy, so
-  the attribute stays at its server-rendered seed. React framer-motion
-  behaves identically.
+  not the `x` geometry attribute, as on an HTML element.
+- A bound `attrX` on `<motion.svg>` drives the `x` ATTRIBUTE: Motion 15 writes
+  `attr*` keys as attributes on every SVG tag, `<svg>` included
+  (`effects/svg/index.ts` @ v15.0.0). In 14.x it was a no-op on the root tag
+  (issue #456).
 -->
 <script lang="ts">
     import { motion, motionValue } from '$lib'
 
     const nestedX = motionValue(0)
-    const frozenAttrX = motionValue(20)
+    const attrXValue = motionValue(20)
 
     const bumpX = () => nestedX.set(nestedX.get() + 40)
-    const bumpAttrX = () => frozenAttrX.set(frozenAttrX.get() + 40)
+    const bumpAttrX = () => attrXValue.set(attrXValue.get() + 40)
 </script>
 
 <main style="padding: 24px; font-family: monospace;">
@@ -37,10 +35,10 @@ Root-`<svg>` parity pins (upstream framer-motion behavior, operator-ruled
             <rect width="80" height="40" fill="#0d63f8" rx="6" />
         </motion.svg>
 
-        <!-- attrX MotionValue: documented no-op on the root svg tag (#456) -->
+        <!-- attrX MotionValue: the x attribute, on the root svg tag too (#456) -->
         <motion.svg
-            data-testid="frozen-svg"
-            attrX={frozenAttrX}
+            data-testid="attr-svg"
+            attrX={attrXValue}
             x="20"
             y="70"
             width="80"
@@ -53,7 +51,6 @@ Root-`<svg>` parity pins (upstream framer-motion behavior, operator-ruled
 
     <div style="margin-top: 12px; display: flex; gap: 8px;">
         <button data-testid="bump-x" onclick={bumpX}>bump x (transform)</button>
-        <button data-testid="bump-attr-x" onclick={bumpAttrX}>bump attrX (no-op on root svg)</button
-        >
+        <button data-testid="bump-attr-x" onclick={bumpAttrX}>bump attrX (x attribute)</button>
     </div>
 </main>

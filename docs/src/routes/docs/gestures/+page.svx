@@ -204,7 +204,7 @@ Animate when the element enters the viewport. Backed by `IntersectionObserver`.
 
 ## `whilePinch`
 
-Animate while the element is being pinched with two touches or a trackpad, alongside the `pinch` prop that scales, rotates and moves it. Both need `pinchFeatures` loaded through `LazyMotion`, even on `motion.*` components; see [Pinch](/docs/pinch).
+Animate while the element is being pinched with two touches or a trackpad, alongside the `pinch` prop that scales, rotates and moves it. Both need `pinchFeatures` loaded once through any `LazyMotion` on the page, even for `motion.*` components; see [Pinch](/docs/pinch).
 
 ## Composing with `transition`
 

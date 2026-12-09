@@ -27,6 +27,7 @@ import { visualElementStore } from 'motion-dom'
 import { flushSync } from 'svelte'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import BoardHarness from './__tests__/BoardHarness.svelte'
+import { readTranslate } from './__tests__/translate'
 import type { ReorderContextProps } from './context'
 
 // jsdom has no ResizeObserver; the items' `layout` prop observes one.
@@ -56,21 +57,6 @@ function box(left: number, top: number, width: number, height: number) {
     } as DOMRect
 }
 
-function translate({ transform }: CSSStyleDeclaration) {
-    let x = 0
-    let y = 0
-    transform.replace(
-        /translate(X|Y|3d)\((-?[\d.]+)px(?:, (-?[\d.]+)px)?/g,
-        (_, type: string, a: string, b: string) => {
-            if (type === 'Y') y += parseFloat(a)
-            else x += parseFloat(a)
-            if (type === '3d') y += parseFloat(b)
-            return ''
-        }
-    )
-    return { x, y }
-}
-
 function rect(this: HTMLElement): DOMRect {
     const group = this.closest('ul')
     // Or hidden, like display: none
@@ -81,7 +67,7 @@ function rect(this: HTMLElement): DOMRect {
     const [left, top] = group.hasAttribute('data-stacked') ? [0, order * 350] : [order * 200, 0]
     if (this === group) return box(left, top, 100, 300)
 
-    const { x, y } = translate(this.style)
+    const { x, y } = readTranslate(this.style)
     const index = Array.from(group.children).indexOf(this)
     return box(left + x, top + index * 50 + y, 100, 50)
 }
@@ -96,7 +82,8 @@ function elementsFromPoint(x: number, y: number) {
         return x >= left && x < right && y >= top && y < bottom
     }
     const isMoved = (element: Element) =>
-        translate((element as HTMLElement).style).x || translate((element as HTMLElement).style).y
+        readTranslate((element as HTMLElement).style).x ||
+        readTranslate((element as HTMLElement).style).y
             ? 0
             : 1
     const items = Array.from(document.querySelectorAll('li'))
@@ -383,6 +370,31 @@ describe('Reorder.Board', () => {
         await nextFrame()
 
         // Its slot's centre is at 250, 75: it's still under the pointer
+        const moved = byId('a')
+        expect(moved.closest('ul')).toBe(byId('B'))
+        expect(offset(moved)).toEqual({ x: 30, y: -10 })
+
+        await gesture.end()
+    })
+
+    // Motion 15.0.0 (upstream 6f20d764b): a pointermove the old drag
+    // received during the handoff, but hadn't processed, isn't lost.
+    it('carries on from a move made while the item moves to another group', async () => {
+        await setup({ initial: { A: ['a', 'b'], B: ['c', 'd'] } })
+
+        const gesture = await drag(byId('a')).to(100, 10)
+
+        // Over B, then on another 30px once that frame has moved the item
+        // there but before Svelte renders the move. Svelte then renders it
+        // before the next frame processes that move.
+        pointer('pointermove', document.body, 250, 65)
+        vi.advanceTimersByTime(20)
+        pointer('pointermove', document.body, 280, 65)
+        await Promise.resolve()
+        await nextFrame()
+        await nextFrame()
+
+        // It follows that last move: its slot's centre is at 250, 75
         const moved = byId('a')
         expect(moved.closest('ul')).toBe(byId('B'))
         expect(offset(moved)).toEqual({ x: 30, y: -10 })

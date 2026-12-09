@@ -62,13 +62,15 @@ describe('m without LazyMotion features', () => {
 
         expect(visualElementStore.get(box)).toBeUndefined()
         expect(box.style.width).toBe('10px')
-        expect(box.style.opacity).toBe('0')
+        // Motion 15 renders initial opacity 0 as 0.001
+        expect(box.style.opacity).toBe('0.001')
 
         await flushTimers()
         await flushTimers()
 
         expect(visualElementStore.get(box)).toBeUndefined()
-        expect(box.style.opacity).toBe('0')
+        // Motion 15 renders initial opacity 0 as 0.001
+        expect(box.style.opacity).toBe('0.001')
     })
 
     // Guard: upstream `use-props.ts` derives these from props, and today the
@@ -93,7 +95,8 @@ describe('m without LazyMotion features', () => {
         const box = screen.getByTestId('box')
 
         expect(visualElementStore.get(box)).toBeUndefined()
-        expect(box.style.opacity).toBe('0')
+        // Motion 15 renders initial opacity 0 as 0.001
+        expect(box.style.opacity).toBe('0.001')
 
         features.resolve(domMax)
         // Let the bundle reach the component without running any frame,
@@ -104,14 +107,16 @@ describe('m without LazyMotion features', () => {
 
         const node = visualElementStore.get(box)
         expect(node).toBeDefined()
-        expect(node!.latestValues.opacity).toBe(0)
+        // Motion 15 renders initial opacity 0 as 0.001
+        expect(node!.latestValues.opacity).toBe(0.001)
         const startedFrom: unknown[] = []
         node!.on('AnimationStart', () => startedFrom.push(node!.latestValues.opacity))
 
         for (let i = 0; i < 5; i++) await flushTimers()
 
         // The enter animation ran, starting from `initial`, and settled on `animate`.
-        expect(startedFrom[0]).toBe(0)
+        // Motion 15 renders initial opacity 0 as 0.001
+        expect(startedFrom[0]).toBe(0.001)
         expect(node!.latestValues.opacity).toBe(1)
     })
 

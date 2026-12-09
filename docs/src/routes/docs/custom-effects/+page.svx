@@ -1,6 +1,6 @@
 ---
 title: Custom effects
-description: Drive any object with animate() — createEffect, animate.addEffect and MotionValueState.
+description: Drive any object with animate() — createEffect, animate.addEffect and MotionNode.
 ---
 
 <script>
@@ -11,7 +11,7 @@ description: Drive any object with animate() — createEffect, animate.addEffect
   const seo = getSeoContext()
   if (seo) {
       seo.title = 'Custom effects | Docs | Svelte Motion'
-      seo.description = 'Drive any object with animate() — createEffect, animate.addEffect and MotionValueState.'
+      seo.description = 'Drive any object with animate() — createEffect, animate.addEffect and MotionNode.'
       seo.ogTitle = 'Custom effects'
       seo.ogTagline = 'Animate anything with Motion values'
       seo.ogFeatures = ['createEffect', 'animate.addEffect', 'Non-DOM subjects', 'Motion 13.2']
@@ -37,7 +37,7 @@ animate(dial, { angle: 270, radius: 80 }, { type: 'spring' })
 
 ## Writing an effect
 
-`createEffect(addValue, { test, read, step })` creates an effect for one subject type. The `addValue` callback binds each property to the `MotionValueState` shared by that subject:
+`createEffect(addValue, { test, read, step })` creates an effect for one subject type. The `addValue` callback binds each property to the `MotionNode` shared by that subject:
 
 ```ts
 import { createEffect, frame } from '@humanspeak/svelte-motion'
@@ -58,7 +58,7 @@ const dialEffect = createEffect<Dial>(
 )
 ```
 
-The `state.set(key, value, render, computed?)` call binds the motion value and schedules its renderer when the value changes. Read `value.get()` inside the renderer to write the current value. The optional `computed` argument shares the renderer of another bound motion value.
+The `state.set(key, value, render)` call binds the motion value and schedules its renderer when the value changes. Read `value.get()` inside the renderer to write the current value.
 
 | Option | Description |
 |---|---|
@@ -102,7 +102,7 @@ angle.destroy()
 
 `propEffect` provides the same `.get(subject, key)` lookup for manually bound object properties.
 
-Custom effects also expose upstream's `.flush(subject)` to write pending values immediately, and `.state(subject)` to access the subject's bound `MotionValueState`. Use `flush` before measuring a subject that needs its latest values applied.
+Custom effects also expose upstream's `.flush(subject)` to write pending values immediately, and `.state(subject)` to access the subject's `MotionNode`, which holds its bound values; read one with `.state(subject)?.getValue('angle')`. Use `flush` before measuring a subject that needs its latest values applied.
 
 ## Three.js and vgpu
 

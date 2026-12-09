@@ -52,6 +52,7 @@ import {
     type ScrapeMotionValuesFromProps,
     type VisualElement
 } from 'motion-dom'
+import { ensureSVGLengthUnits } from './svg.js'
 
 /**
  * Variant labels inherited from the nearest motion ancestor.
@@ -659,6 +660,16 @@ export function createRenderState(isSVG: boolean): HTMLRenderState | SVGRenderSt
     return isSVG ? { ...html, attrs: {} } : html
 }
 
+/** Options for {@link makeLatestValues}. */
+export interface MakeLatestValuesOptions {
+    /**
+     * Whether `style.opacity` is a MotionValue. Callers that leave `style` out
+     * of `props` pass it here, so the opacity-0 → 0.001 seed rule still exempts
+     * a MotionValue-driven opacity, as upstream does via the scrape.
+     */
+    hasStyleOpacityMotionValue?: boolean
+}
+
 /**
  * Resolve the values a VisualElement should start life holding.
  *
@@ -670,10 +681,18 @@ export function createRenderState(isSVG: boolean): HTMLRenderState | SVGRenderSt
  * arrays collapse to index 0, or to the LAST keyframe when the initial
  * animation is blocked), then apply `transitionEnd`.
  *
+ * An opacity of exactly `0` picked from the target is seeded as `0.001`, as
+ * Motion 15 does (`use-visual-state.ts` @ v15.0.0): browsers don't count
+ * content at opacity 0 as painted, so FCP/LCP would otherwise wait for the
+ * entrance animation to end. A blocked initial animation keeps `0` (the value
+ * it rests at), so does a `transitionEnd` value, and so does an opacity a
+ * MotionValue drives (from the scrape, or flagged by the caller).
+ *
  * @param props Motion node props.
  * @param context Variant labels inherited from the nearest motion ancestor.
  * @param presenceContext Presence context, or `null` when not inside presence.
  * @param scrapeMotionValues Renderer-specific MotionValue scraper.
+ * @param options See {@link MakeLatestValuesOptions}.
  * @returns The resolved starting values.
  *
  * @example
@@ -684,18 +703,20 @@ export function createRenderState(isSVG: boolean): HTMLRenderState | SVGRenderSt
  *     null,
  *     scrapeHTMLMotionValuesFromProps
  * )
- * // → { opacity: 0 }
+ * // → { opacity: 0.001 }
  * ```
  */
 export const makeLatestValues = (
     props: MotionNodeOptions,
     context: MotionVariantContext,
     presenceContext: PresenceContextProps | null,
-    scrapeMotionValues: ScrapeMotionValuesFromProps
+    scrapeMotionValues: ScrapeMotionValuesFromProps,
+    options: MakeLatestValuesOptions = {}
 ): ResolvedValues => {
     const values: ResolvedValues = {}
 
     const motionValues = scrapeMotionValues(props, {})
+    const opacityIsMotionValue = !!motionValues.opacity || !!options.hasStyleOpacityMotionValue
     for (const key of Object.keys(motionValues)) {
         values[key] = resolveMotionValue(motionValues[key])
     }
@@ -743,7 +764,21 @@ export const makeLatestValues = (
                 }
 
                 if (valueTarget !== null) {
-                    values[key] = valueTarget as AnyResolvedKeyframe
+                    /**
+                     * Opacity 0 renders as 0.001 on the server and at the first
+                     * mount, so the content counts as painted for FCP/LCP. A
+                     * MotionValue-driven opacity keeps its own value, and a
+                     * blocked initial animation keeps 0, the value it rests at
+                     * (upstream use-visual-state.ts @ v15.0.0).
+                     */
+                    values[key] = (
+                        key === 'opacity' &&
+                        valueTarget === 0 &&
+                        !isInitialAnimationBlocked &&
+                        !opacityIsMotionValue
+                            ? 0.001
+                            : valueTarget
+                    ) as AnyResolvedKeyframe
                 }
             }
             for (const key of Object.keys(transitionEnd ?? {})) {
@@ -798,15 +833,22 @@ export interface CreateMotionVisualElementOptions {
      * Pass the values captured at the first render to match.
      */
     latestValues?: ResolvedValues
+    /**
+     * Forwarded to {@link makeLatestValues}: whether `style.opacity` is a
+     * MotionValue (`props` is passed without `style` at creation).
+     */
+    hasStyleOpacityMotionValue?: boolean
 }
 
 /**
  * Create the single motion-dom VisualElement backing one motion component.
  *
  * There must be exactly ONE VisualElement per DOM element: motion-dom's
- * `visualElementStore` is a `WeakMap<instance, VisualElement>` populated inside
- * `VisualElement.mount()`, so two VisualElements on the same element would
- * overwrite each other and double-render.
+ * `visualElementStore` is its `nodeStore`, a `WeakMap<instance, node>`
+ * populated inside `VisualElement.mount()`. It also holds the plain
+ * `MotionNode`s that `animate()` and the style/SVG effects create, so two
+ * VisualElements on the same element would overwrite each other's entry and
+ * double-render.
  *
  * @param options Creation options; see {@link CreateMotionVisualElementOptions}.
  * @returns A new `HTMLVisualElement` or `SVGVisualElement` (projection allowed).
@@ -819,7 +861,9 @@ export interface CreateMotionVisualElementOptions {
  */
 export const createMotionVisualElement = (
     options: CreateMotionVisualElementOptions
-): VisualElement => {
+    // `any`: VisualElement<T> is invariant in T (BindValue<T>), as upstream types it in create-projection-node.ts:303 @ v15.0.0
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+): VisualElement<any> => {
     registerMotionFeatures()
 
     const {
@@ -832,14 +876,17 @@ export const createMotionVisualElement = (
         blockInitialAnimation,
         context = {},
         seedLatestValues = true,
-        latestValues: seed
+        latestValues: seed,
+        hasStyleOpacityMotionValue
     } = options
 
     const scrape = isSVG ? scrapeSVGMotionValuesFromProps : scrapeHTMLMotionValuesFromProps
     const latestValues = seed
         ? { ...seed }
         : seedLatestValues
-          ? makeLatestValues(props, context, presenceContext, scrape)
+          ? makeLatestValues(props, context, presenceContext, scrape, {
+                hasStyleOpacityMotionValue
+            })
           : {}
     const shared = {
         parent: parent ?? undefined,
@@ -851,6 +898,7 @@ export const createMotionVisualElement = (
     }
 
     if (isSVG) {
+        ensureSVGLengthUnits()
         return new SVGVisualElement(
             {
                 ...shared,

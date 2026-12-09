@@ -217,6 +217,28 @@
         }
     }
 
+    let restoreInert: () => void = () => {}
+    /**
+     * Make the exiting element `inert`: it can't be focused, clicked or read
+     * by assistive tech while it exits. Port of framer-motion
+     * `components/AnimatePresence/PopChild.tsx` @ v15.0.0 (lines 186-197),
+     * which does this for every child in every mode. The element is the
+     * outermost registered motion element, as for `applyPop`. Unless it
+     * already was inert, `restoreInert` takes the attribute off again on
+     * re-entry or unmount.
+     */
+    const markInert = () => {
+        restoreInert()
+        const element = exitRegistry.getPopElement()
+        if (!element) return
+        const wasInert = element.hasAttribute('inert')
+        element.setAttribute('inert', '')
+        restoreInert = () => {
+            restoreInert = () => {}
+            if (!wasInert) element.removeAttribute('inert')
+        }
+    }
+
     // The deferred half of `applyPop`, see there.
     let pendingPop: (() => void) | null = null
     let popVersion = $state(0)
@@ -346,6 +368,7 @@
             currentSafeToRemove = noopSafeToRemove
         } else if (prevPresent && !current && currentPhase === 'idle') {
             cancelWaitEnterBlock()
+            markInert()
             // Before the DOM update, so the element is measured in flow.
             if (animatePresence?.mode === 'popLayout') applyPop()
             phase = 'holding'
@@ -376,6 +399,7 @@
             cancelWaitEnterBlock()
             exitRegistry.cancel()
             removePop()
+            restoreInert()
             phase = 'idle'
             currentSafeToRemove = noopSafeToRemove
             animatePresence?.notifyExitCancel()
@@ -407,6 +431,7 @@
         cancelWaitEnterBlock()
         exitRegistry.cancel()
         removePop()
+        restoreInert()
         // Settle a pending exit when the wrapper itself unmounts mid-hold
         // (an outer conditional removed us before the consumer called
         // safeToRemove). Without this the parent AnimatePresence's

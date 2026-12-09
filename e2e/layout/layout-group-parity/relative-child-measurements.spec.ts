@@ -178,16 +178,40 @@ test.describe('relative children when their relative parent re-lays out', () => 
 
         await resetReads(page)
         for (let i = 0; i < 5; i++) {
-            const offsets: number[] = []
-            for (let c = 0; c < 10; c++) offsets.push(await childOffset(page, `child${c}`))
-
-            await toggleExpander(page)
+            // The children are still on their 10s linear layout animations,
+            // so they drift between reads. Upstream's JSDOM clock stands still;
+            // here everything runs in one page call, a toggle is judged
+            // against the drift over the same two frames without one, and
+            // separate round trips can't stretch the gap on a slow runner.
+            const { idle, toggled } = await page.evaluate(async () => {
+                const w = window as unknown as ReadsWindow
+                const frame = () =>
+                    new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+                const read = () => {
+                    const parent = w.__rawRect(document.getElementById('parent')!).top
+                    return Array.from(
+                        { length: 10 },
+                        (_, c) => w.__rawRect(document.getElementById(`child${c}`)!).top - parent
+                    )
+                }
+                const a = read()
+                await frame()
+                await frame()
+                const b = read()
+                document.getElementById('toggle-expander')!.click()
+                await frame()
+                await frame()
+                const c = read()
+                return {
+                    idle: a.map((value, index) => Math.abs(b[index] - value)),
+                    toggled: b.map((value, index) => Math.abs(c[index] - value))
+                }
+            })
 
             for (let c = 0; c < 10; c++) {
-                expect(
-                    Math.abs((await childOffset(page, `child${c}`)) - offsets[c]),
-                    `child${c} offset after expander toggle ${i + 1}`
-                ).toBeLessThan(1)
+                expect(toggled[c], `child${c} offset after expander toggle ${i + 1}`).toBeLessThan(
+                    idle[c] + 1
+                )
             }
         }
 

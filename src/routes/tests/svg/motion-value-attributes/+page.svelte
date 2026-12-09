@@ -2,16 +2,16 @@
     import { motion, motionValue } from '$lib'
 
     /**
-     * Rendered as the `cx` presentation attribute by the SVGVisualElement —
-     * the single channel every bound SVG value uses. The same MotionValue
-     * also drives `x2` on the chart line: one value, one channel, two elements.
+     * Written as an inline `cx` STYLE by the SVGVisualElement (Motion 15 styles
+     * every value with a CSS property). The same MotionValue also drives `x2`
+     * on the chart line, which has no CSS property and stays an attribute.
      */
     const cx = motionValue(40)
 
     /** Kebab-cased — the spelling a Svelte author actually writes. */
     const strokeWidth = motionValue(4)
 
-    /** The ring sweeps by shrinking its dash-offset attribute. */
+    /** The ring sweeps by shrinking its `stroke-dashoffset` (an inline style). */
     const RING_CIRCUMFERENCE = 2 * Math.PI * 30
     const dashOffset = motionValue(RING_CIRCUMFERENCE * 0.35)
 
@@ -54,6 +54,7 @@
 
     const reset = () => {
         cx.set(40)
+        circleShift.set(0)
         strokeWidth.set(4)
         dashOffset.set(RING_CIRCUMFERENCE * 0.35)
         attrX.set(10)
@@ -74,6 +75,22 @@
      * spread must not clobber a value the SVGVisualElement owns.
      */
     let highlight = $state(false)
+
+    /**
+     * Toggle: change an UNRELATED inline style on the bound circle. Svelte
+     * rewrites the whole `style` attribute (`cssText`), and under Motion 15 the
+     * bound `cx` lives in inline style, so the rewrite must carry it along.
+     */
+    let circleStyleNudged = $state(false)
+
+    /**
+     * A transform bound through the circle's object-form `style`. Changing it
+     * rewrites the style attribute WITHOUT a props commit, so the node does not
+     * re-render every key afterwards: whatever the declarative slot leaves out
+     * stays erased.
+     */
+    const circleShift = motionValue(0)
+    const shiftCircle = () => circleShift.set(circleShift.get() === 0 ? 8 : 0)
 
     /** Motion 13 fix: accelerated SVG styles must commit exact final values. */
     let svgHidden = $state(false)
@@ -103,18 +120,18 @@
     let rows = $state<Row[]>([])
 
     const WATCHED: { testid: string; label: string; prop: string; channel: string }[] = [
-        { testid: 'arbitrary-mv-svg', label: 'rect (bound)', prop: 'fill', channel: 'attribute' },
+        { testid: 'arbitrary-mv-svg', label: 'rect (bound)', prop: 'fill', channel: 'style' },
         {
             testid: 'arbitrary-mv-svg',
             label: 'rect (bound)',
             prop: 'stroke',
-            channel: 'attribute'
+            channel: 'style'
         },
         {
             testid: 'arbitrary-mv-svg',
             label: 'rect (bound)',
             prop: 'opacity',
-            channel: 'attribute'
+            channel: 'style'
         },
         {
             testid: 'arbitrary-mv-svg',
@@ -122,10 +139,10 @@
             prop: 'transform',
             channel: 'style'
         },
-        { testid: 'mv-circle', label: 'circle (bound)', prop: 'cx', channel: 'attribute' },
+        { testid: 'mv-circle', label: 'circle (bound)', prop: 'cx', channel: 'style' },
         { testid: 'static-circle', label: 'circle (plain 5)', prop: 'cx', channel: 'attribute' },
-        { testid: 'kebab-circle', label: 'circle', prop: 'stroke-width', channel: 'attribute' },
-        { testid: 'progress-ring', label: 'ring', prop: 'stroke-dashoffset', channel: 'attribute' },
+        { testid: 'kebab-circle', label: 'circle', prop: 'stroke-width', channel: 'style' },
+        { testid: 'progress-ring', label: 'ring', prop: 'stroke-dashoffset', channel: 'style' },
         { testid: 'chart-line', label: 'line', prop: 'x2', channel: 'attribute' },
         { testid: 'attr-rect', label: 'rect (attrX)', prop: 'x', channel: 'attribute' },
         { testid: 'attr-rect', label: 'rect (attrY)', prop: 'y', channel: 'attribute' },
@@ -191,14 +208,17 @@
         </p>
         <p>
             <strong class="text-slate-100">The subtlety.</strong>
-            Every bound value (<code class="rounded bg-slate-800 px-1">cx</code>,
+            Motion 15 writes a bound value with a CSS property (<code
+                class="rounded bg-slate-800 px-1">cx</code
+            >,
             <code class="rounded bg-slate-800 px-1">r</code>,
             <code class="rounded bg-slate-800 px-1">stroke-*</code>,
-            <code class="rounded bg-slate-800 px-1">x2</code>,
-            <code class="rounded bg-slate-800 px-1">attrX</code>) is rendered by the
-            SVGVisualElement as a <em>presentation attribute</em> via
-            <code class="rounded bg-slate-800 px-1">setAttribute</code> — one channel, matching React
-            Framer Motion. Computed style follows the attribute, so the table shows both readouts agreeing.
+            <code class="rounded bg-slate-800 px-1">fill</code>) as an <em>inline style</em>, and
+            everything else (<code class="rounded bg-slate-800 px-1">x2</code>,
+            <code class="rounded bg-slate-800 px-1">attrX</code>,
+            <code class="rounded bg-slate-800 px-1">stdDeviation</code>) as an <em>attribute</em>,
+            matching React Framer Motion. Server-rendered markup carries attributes, so for a
+            style-routed key the attribute keeps its first-paint value while computed style moves.
         </p>
     </div>
 
@@ -338,6 +358,17 @@
                     onclick={bumpAttrX}>Bump attrX</button
                 >
                 <button
+                    data-testid="nudge-circle-style"
+                    class="col-span-2 rounded bg-sky-700 px-2 py-1 text-sm hover:bg-sky-600"
+                    onclick={() => (circleStyleNudged = !circleStyleNudged)}
+                    >Change an unrelated style on the cx circle</button
+                >
+                <button
+                    data-testid="shift-circle"
+                    class="col-span-2 rounded bg-sky-800 px-2 py-1 text-sm hover:bg-sky-700"
+                    onclick={shiftCircle}>Shift the cx circle (bound style x)</button
+                >
+                <button
                     data-testid="update-arbitrary-svg-values"
                     class="col-span-2 rounded bg-fuchsia-700 px-2 py-1 text-sm hover:bg-fuchsia-600"
                     onclick={updateArbitraryProps}>Update fill/stroke/opacity/transform</button
@@ -388,9 +419,8 @@
                         Upstream fixed accelerated SVG animations that looked finished but left
                         stale inline styles behind. Launch the block: it must dock at the dashed
                         marker and promptly commit <code>opacity: 0</code> plus a 50px transform. Fill
-                        changes alongside those accelerated CSS channels, but is painted on the SVG attribute
-                        channel. Restore must commit the exact green, opaque source state—with no flash
-                        or stale frame.
+                        changes alongside those accelerated CSS channels, as an inline style too. Restore
+                        must commit the exact green, opaque source state—with no flash or stale frame.
                     </p>
                     <svg width="220" height="70" viewBox="0 0 220 70" class="rounded bg-slate-800">
                         <rect
@@ -481,7 +511,7 @@
 
                 <div>
                     <h3 class="mb-1 text-sm font-medium text-slate-300">
-                        One attribute channel: cx, stroke-width, x2
+                        Styles and attributes: cx, stroke-width (style), x2 (attribute)
                     </h3>
                     <svg
                         width="300"
@@ -489,7 +519,17 @@
                         viewBox="0 0 300 120"
                         class="rounded bg-slate-800"
                     >
-                        <motion.circle data-testid="mv-circle" {cx} cy={45} r={12} fill="#60a5fa" />
+                        <motion.circle
+                            data-testid="mv-circle"
+                            {cx}
+                            cy={45}
+                            r={12}
+                            fill="#60a5fa"
+                            style={{
+                                cursor: circleStyleNudged ? 'crosshair' : 'default',
+                                x: circleShift
+                            }}
+                        />
                         <motion.circle
                             data-testid="kebab-circle"
                             cx={250}
@@ -520,7 +560,7 @@
 
                 <div>
                     <h3 class="mb-1 text-sm font-medium text-slate-300">
-                        Progress ring: stroke-dashoffset (attribute-routed)
+                        Progress ring: stroke-dashoffset (style-routed)
                     </h3>
                     <svg
                         width="140"
@@ -689,9 +729,9 @@
         <section class="min-w-[26rem] flex-1">
             <h2 class="mb-2 text-lg font-medium">Live DOM channels</h2>
             <p class="mb-3 text-xs text-slate-400">
-                Sampled every animation frame. Every bound key moves in the
-                <strong>attribute</strong> column, and computed style follows it (presentation attributes
-                reflect into computed style) — one channel, both readouts agreeing.
+                Sampled every animation frame. A style-routed key moves in the
+                <strong>computed style</strong> column while its attribute keeps the first paint; an attribute-routed
+                key moves in both (presentation attributes reflect into computed style).
             </p>
             <table class="w-full border-collapse text-left font-mono text-xs">
                 <thead>
