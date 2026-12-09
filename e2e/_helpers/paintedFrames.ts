@@ -77,6 +77,11 @@ export interface PaintedRecording {
     clickedAt: number
 }
 
+/** The page-side state of a {@link recordHits} recording. */
+type PaintedWindow = Window & {
+    __painted?: { stop: boolean; hits: unknown[]; clickedAt: number | null }
+}
+
 type ScreencastFrame = { data: string; metadata: { deviceWidth: number; timestamp?: number } }
 
 /**
@@ -187,10 +192,7 @@ const recordHits = async (
 ): Promise<{ start: number; hits: HitFrame[]; clickedAt: number | null }> => {
     await page.evaluate(
         ({ probes, selectors }) => {
-            type W = Window & {
-                __painted?: { stop: boolean; hits: unknown[]; clickedAt: number | null }
-            }
-            const w = window as W
+            const w = window as PaintedWindow
             const state = { stop: false, hits: [] as unknown[], clickedAt: null as number | null }
             w.__painted = state
             // Captured before any app handler runs, so it marks the moment
@@ -265,10 +267,7 @@ const recordHits = async (
     await action()
     await page.waitForTimeout(ms)
     const { hits, clickedAt } = await page.evaluate(() => {
-        type W = Window & {
-            __painted?: { stop: boolean; hits: unknown[]; clickedAt: number | null }
-        }
-        const state = (window as W).__painted!
+        const state = (window as PaintedWindow).__painted!
         state.stop = true
         return { hits: state.hits as HitFrame[], clickedAt: state.clickedAt }
     })
@@ -284,6 +283,21 @@ const recordHits = async (
  */
 const relativeHits = (hits: HitFrame[], start: number): HitFrame[] =>
     hits.map((hit) => ({ ...hit, t: hit.t - start })).filter((hit) => hit.t >= 0)
+
+/**
+ * A recording's rAF frames re-timed from when its click landed, dropping any
+ * from before it. On a slow runner the click lands well after `page.click()`
+ * is called, so a window like "50ms after the click" belongs on this clock.
+ *
+ * @param recording What {@link recordPainted} returned.
+ * @returns The frames from the click on, timed in ms since it.
+ * @example
+ * ```ts
+ * const judged = sinceClick(recording).filter((hit) => hit.t >= 50)
+ * ```
+ */
+export const sinceClick = ({ hits, clickedAt }: PaintedRecording): HitFrame[] =>
+    relativeHits(hits, clickedAt)
 
 /** An RGB triple. */
 export type Rgb = [number, number, number]

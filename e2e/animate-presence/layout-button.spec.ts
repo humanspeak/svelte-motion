@@ -991,19 +991,17 @@ test.describe('AnimatePresence layout button dogfood', () => {
             await expect(button).toHaveAttribute('data-is-loaded', 'ready', { timeout: 3000 })
             await expectReadyCopyState(page, prefix)
 
-            const clickedAt = Date.now()
+            const sentAt = Date.now()
             await button.click()
             await expect(page.getByTestId(`${prefix}-copied-presence-state`)).toBeVisible({
                 timeout: 2500
             })
             await expect(button).toContainText('copied')
 
-            // `clickedAt` is the test's clock, not when the click reached the
-            // page; a slow runner lands it hundreds of ms later. So start well
-            // before the reset and sample until the exit has finished, rather
-            // than through a fixed window that can close before it starts.
+            // A slow runner lands the click well after `sentAt`, so start 400ms
+            // early and sample until the exit has finished.
             const resetDelayMs = prefix === 'wait' ? 5200 : 3200
-            const elapsedSinceClick = Date.now() - clickedAt
+            const elapsedSinceClick = Date.now() - sentAt
             await page.waitForTimeout(Math.max(0, resetDelayMs - elapsedSinceClick - 400))
 
             const samples = await page.evaluate(async (testIdPrefix) => {

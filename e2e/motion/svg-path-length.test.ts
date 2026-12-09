@@ -57,7 +57,7 @@ test.describe('SVG pathLength Animation', () => {
         const getPathLengthAttr = async (): Promise<string | null> =>
             await path.evaluate((el) => el.getAttribute('pathLength'))
 
-        // Initially, the path should have pathLength attribute set to "1" for normalization
+        // Hydration keeps the server's pathLength="1" and dash attributes
         await expect
             .poll(async () => await getPathLengthAttr(), {
                 message: 'pathLength attribute should be set to "1" for normalization',
@@ -65,10 +65,9 @@ test.describe('SVG pathLength Animation', () => {
             })
             .toBe('1')
 
-        // Attributes should be present from first paint to avoid flash
         await expect
             .poll(async () => (await getStrokeDasharray()) !== 'none', {
-                message: 'stroke-dasharray attribute should be present on initial paint',
+                message: 'stroke-dasharray attribute should stay present after hydration',
                 timeout: 1000
             })
             .toBe(true)

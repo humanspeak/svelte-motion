@@ -37,7 +37,9 @@ interface Point {
  */
 const grabbed = (page: Page, id: string) =>
     expect
-        .poll(() => page.getByTestId(id).evaluate((el) => el.getBoundingClientRect().height))
+        .poll(() => page.getByTestId(id).evaluate((el) => el.getBoundingClientRect().height), {
+            intervals: [50]
+        })
         .toBeCloseTo(60, 2)
 
 const pointer = (page: Page, target: string, type: string, { x, y }: Point) =>

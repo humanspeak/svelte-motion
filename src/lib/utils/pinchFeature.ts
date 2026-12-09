@@ -9,6 +9,7 @@ import {
     type PinchValues,
     type VisualElement
 } from 'motion-dom'
+import { createSubscriber } from 'svelte/reactivity'
 
 /**
  * The motion values a pinch drives, in the order `addPinchListeners` expects.
@@ -179,7 +180,40 @@ export type PinchFeatureDefinition = NonNullable<ReturnType<typeof getFeatureDef
 export const loadPinchFeature = (definition: PinchFeatureDefinition): void => {
     if (getFeatureDefinitions().pinch === definition) return
     setFeatureDefinitions({ ...getFeatureDefinitions(), pinch: definition })
+    notifyRegistry()
 }
+
+/**
+ * Remove the pinch feature from motion-dom's registry, keeping every other
+ * entry: the reverse of {@link loadPinchFeature}. For tests that need a page
+ * where nothing has loaded `pinchFeatures`.
+ *
+ * @returns Nothing.
+ *
+ * @example
+ * ```ts
+ * unloadPinchFeature()
+ * isPinchFeatureLoaded() // false
+ * ```
+ */
+export const unloadPinchFeature = (): void => {
+    const definitions = { ...getFeatureDefinitions() }
+    delete definitions.pinch
+    setFeatureDefinitions(definitions)
+    notifyRegistry()
+}
+
+/** Re-runs of reactive readers of {@link isPinchFeatureLoaded}, one per subscriber. */
+const registryListeners = new Set<VoidFunction>()
+
+/** Tracks the registry for whichever effect or derived is reading it. */
+const subscribeToRegistry = createSubscriber((update) => {
+    registryListeners.add(update)
+    return () => registryListeners.delete(update)
+})
+
+/** Tell every reactive reader that the pinch registration changed. */
+const notifyRegistry = (): void => registryListeners.forEach((update) => update())
 
 /**
  * Whether the pinch feature is in motion-dom's global feature registry: true
@@ -188,16 +222,21 @@ export const loadPinchFeature = (definition: PinchFeatureDefinition): void => {
  * From then on every component with a `pinch` prop pinches, whether or not
  * it's inside that LazyMotion, as upstream's `VisualElement.updateFeatures()`
  * reads the same global registry (`loadFeatures` -> `setFeatureDefinitions`,
- * Motion 15.0.0).
+ * Motion 15.0.0). Reactive: a `$derived` or effect reading it re-runs when
+ * {@link loadPinchFeature} or {@link unloadPinchFeature} changes it, so a
+ * component mounted before the LazyMotion that loads pinch picks it up.
  *
  * @returns Whether `pinchFeatures` has been loaded.
  *
  * @example
  * ```ts
- * isPinchFeatureLoaded() // false until a LazyMotion loads pinchFeatures
+ * const hasPinch = $derived(isPinchFeatureLoaded())
  * ```
  */
-export const isPinchFeatureLoaded = (): boolean => !!getFeatureDefinitions().pinch?.Feature
+export const isPinchFeatureLoaded = (): boolean => {
+    subscribeToRegistry()
+    return !!getFeatureDefinitions().pinch?.Feature
+}
 
 const touchActionPattern = /(?:^|;)\s*touch-action\s*:\s*([^;]+)/i
 

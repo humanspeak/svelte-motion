@@ -1,11 +1,12 @@
-import { getFeatureDefinitions, motionValue, setFeatureDefinitions } from 'motion-dom'
+import { getFeatureDefinitions, motionValue } from 'motion-dom'
 import { describe, expect, it } from 'vitest'
 import {
     isPinchFeatureEnabled,
     isPinchFeatureLoaded,
     loadPinchFeature,
     PinchGestureFeature,
-    resolvePinchTouchAction
+    resolvePinchTouchAction,
+    unloadPinchFeature
 } from './pinchFeature'
 
 describe('resolvePinchTouchAction', () => {
@@ -82,9 +83,7 @@ describe('loadPinchFeature', () => {
 
 describe('isPinchFeatureLoaded', () => {
     it('is false until pinch is registered, then true', () => {
-        const definitions = { ...getFeatureDefinitions() }
-        delete definitions.pinch
-        setFeatureDefinitions(definitions)
+        unloadPinchFeature()
         expect(isPinchFeatureLoaded()).toBe(false)
 
         loadPinchFeature({

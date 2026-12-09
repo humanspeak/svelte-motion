@@ -306,18 +306,9 @@
     const hasGestureFeatures = $derived(!!activeFeatures?.gestures)
     const hasDragFeatures = $derived(!!activeFeatures?.drag)
     const hasLayoutFeatures = $derived(!!activeFeatures?.layout)
-    // Pinch is opt-in (Motion 14.12 `render/dom/features-pinch.ts`: "Not part
-    // of `motion` components or the `domMax` bundle"). Once any LazyMotion has
-    // loaded `pinchFeatures` into motion-dom's global registry, it is on for
-    // every `motion` and `m` component, inside that LazyMotion or not, as
-    // upstream's `updateFeatures()` reads that registry on each render. The
-    // registry isn't reactive: re-read it when the `pinch` prop or the nearest
-    // LazyMotion's bundle changes (that bundle may be the one that loads it).
-    const hasPinchFeatures = $derived.by(() => {
-        void pinchProp
-        void lazyMotion?.getFeatures()
-        return isPinchFeatureLoaded()
-    })
+    // Pinch is on once any LazyMotion on the page has loaded `pinchFeatures`
+    // ({@link isPinchFeatureLoaded}, as upstream's global registry).
+    const hasPinchFeatures = $derived(isPinchFeatureLoaded())
     // `<LazyMotion strict>`: a `motion` component inside defeats LazyMotion, so
     // in development it throws; the main `Reorder` (`ignoreStrict`) warns once
     // and names the `m` entry instead (Motion 14.7.1 `motion/index.tsx`

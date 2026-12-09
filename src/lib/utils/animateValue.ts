@@ -15,6 +15,7 @@ import type {
     UnresolvedValueKeyframe,
     ValueAnimationTransition
 } from 'motion-dom'
+import { withSVGLengthUnits } from './svg.js'
 import type { AnyMotionValue } from './transform.svelte.js'
 
 /**
@@ -100,9 +101,10 @@ export interface SvelteMotionAnimateWithEffects extends SvelteMotionAnimate {
  * Motion's `animate`, re-typed to accept this library's Svelte-augmented motion
  * values without a cast.
  *
- * Identical to motion's `animate` at runtime — this is a single type-level cast,
- * not a wrapper function, so `animate === motion's animate` and stack traces are
- * unchanged. The re-type exists because values from
+ * Identical to motion's `animate` at runtime — a type-level cast, not a wrapper
+ * function, so `animate === motion's animate` and stack traces are unchanged.
+ * Loading it gives SVG `cx`, `cy`, `r`, `rx` and `ry` a `px` unit so Firefox
+ * applies them ({@link withSVGLengthUnits}). The re-type exists because values from
  * `useMotionValue`/`useSpring`/`motionValue`/etc. are `AugmentedMotionValue<T>`,
  * whose structural `Omit`-based shape loses the `MotionValue` class's private
  * fields; TypeScript's nominal typing then rejects them against upstream's
@@ -123,7 +125,7 @@ export interface SvelteMotionAnimateWithEffects extends SvelteMotionAnimate {
  * animate(x, 100, { duration: 0.5 }) // no cast required
  * ```
  */
-export const animate = animateCore as SvelteMotionAnimateWithEffects
+export const animate = withSVGLengthUnits(animateCore) as SvelteMotionAnimateWithEffects
 
 /**
  * Options for {@link createScopedAnimate}. Mirrors upstream's (unexported)
@@ -172,6 +174,6 @@ export interface ScopedAnimateOptions {
  *
  * @see {@link https://motion.dev/docs/animate}
  */
-export const createScopedAnimate = createScopedAnimateCore as (
+export const createScopedAnimate = withSVGLengthUnits(createScopedAnimateCore) as (
     options?: ScopedAnimateOptions
 ) => SvelteMotionAnimate

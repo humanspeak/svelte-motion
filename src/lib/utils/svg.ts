@@ -53,23 +53,12 @@ const isSVGLengthStyleKey = (key: string): boolean =>
  * `numberValueTypes`, the table every SVG writer reads its default unit from.
  *
  * Local fix for an upstream bug (Motion 15.0.0–15.0.2,
- * https://github.com/motiondivision/motion/issues/4159). Motion 15 writes these
- * values as inline styles without a unit (`style.cx = "60"`;
- * `effects/style/index.ts` `styleValue`). Chromium accepts a unitless SVG
- * length in CSS. Firefox drops it, so the element never moves. `width` and
- * `height` already map to `px` upstream; this adds the five SVG lengths the
- * same way.
- *
- * Called where a node is made to write SVG values (the SVG VisualElement and
- * `svgEffect`), not from `buildSVGFirstRenderProps`: a server render then
- * writes upstream's unitless attributes (`cx="100"`), which every browser
- * accepts. A first render on the client after a node exists writes
- * `cx="100px"`, which is just as valid. It's a call rather than a
- * side-effect-only import, which could be tree-shaken: the package declares
- * only CSS as having side effects.
- *
- * Idempotent, and it never replaces a type upstream defines, so it becomes a
- * no-op once Motion maps these keys itself.
+ * https://github.com/motiondivision/motion/issues/4159): Motion 15 writes
+ * these as unitless inline styles (`style.cx = "60"`), which Chromium accepts
+ * and Firefox drops. Every public SVG writer installs it: the SVG
+ * VisualElement, and `svgEffect`, `animate` and `createScopedAnimate` through
+ * {@link withSVGLengthUnits}. Idempotent, and it never replaces a type
+ * upstream defines, so it becomes a no-op once Motion maps these keys itself.
  *
  * @returns {void}
  * @example
@@ -78,6 +67,23 @@ const isSVGLengthStyleKey = (key: string): boolean =>
  */
 export const ensureSVGLengthUnits = (): void => {
     for (const key of SVG_LENGTH_STYLE_KEYS) numberValueTypes[key] ??= px
+}
+
+/**
+ * Install the SVG length units ({@link ensureSVGLengthUnits}) as `writer`'s
+ * module loads, and hand `writer` back unchanged, so the re-exported function
+ * keeps upstream's identity and statics. The install is part of the export's
+ * initializer, so it survives tree-shaking wherever the export is used (the
+ * package declares only CSS as having side effects).
+ *
+ * @param {T} writer A motion-dom function that writes SVG values.
+ * @returns {T} The same function.
+ * @example
+ * export const animate = withSVGLengthUnits(animateCore)
+ */
+export const withSVGLengthUnits = <T>(writer: T): T => {
+    ensureSVGLengthUnits()
+    return writer
 }
 
 /**

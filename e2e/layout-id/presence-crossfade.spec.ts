@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { pixelsAt, recordPainted, regionsIn, type Rgb } from '../_helpers/paintedFrames'
+import { pixelsAt, recordPainted, regionsIn, sinceClick, type Rgb } from '../_helpers/paintedFrames'
 
 /**
  * Plan 012. Page: src/routes/tests/layout-id/presence-crossfade/+page.svelte,
@@ -343,7 +343,7 @@ for (const [suffix, query] of [
         await page.locator('#shape-0').click()
         await page.waitForTimeout(1300)
         await expect(page.locator('#shape-0')).toHaveCount(0)
-        const { hits, clickedAt } = await recordPainted(
+        const recording = await recordPainted(
             page,
             () => page.locator('#shape-1').click(),
             1300,
@@ -351,7 +351,9 @@ for (const [suffix, query] of [
             ['#shape-1', '#shape-2']
         )
         // Timed from when the click landed, not when it was sent (slow runners).
-        const both = hits.filter((hit) => hit.rects[0] && hit.rects[1] && hit.t - clickedAt >= 50)
+        const both = sinceClick(recording).filter(
+            (hit) => hit.rects[0] && hit.rects[1] && hit.t >= 50
+        )
         expect(both.length).toBeGreaterThan(20)
         for (const hit of both) {
             const [a, b] = [hit.rects[0]!, hit.rects[1]!]

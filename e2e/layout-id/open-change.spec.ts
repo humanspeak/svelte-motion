@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { recordPainted } from '../_helpers/paintedFrames'
+import { recordPainted, sinceClick } from '../_helpers/paintedFrames'
 
 /**
  * Port of upstream motion `tests/react/issue-1411-open-change.spec.ts` @
@@ -107,13 +107,17 @@ for (const [suffix, query] of [
         // held while thumbnail two grows out of it, and crossfades out over
         // the 2s shared animation (`MeasureLayout.tsx:188-201` relegate,
         // `PresenceChild.tsx:67-75`); it is removed only after that ends.
-        const { frames, hits, clickedAt } = await recordPainted(
+        const recording = await recordPainted(
             page,
             () => page.click('#close'),
             2400,
             [],
             ['#card', '#two']
         )
+        const { frames } = recording
+        // Timed from when the click landed: on a slow runner it can land after
+        // the first 50ms, and frames before it are still pre-close.
+        const hits = sinceClick(recording)
         const closing = await framesSince(page, 'closedAt')
         // ~1s into the 2s animation home (upstream's single sample).
         const mid = closing[Math.min(closing.length - 1, 60)].two
@@ -125,9 +129,7 @@ for (const [suffix, query] of [
         // Held for the whole 2s animation (the framer-motion 14.7.1 repro,
         // `src/openchange.tsx`: fully opaque for the first second, then
         // fading to 0 as it lands, gone just after 2s).
-        // Timed from when the click landed: on a slow runner it can land
-        // after the first 50ms, and frames before it are still pre-close.
-        const judged = hits.filter((hit) => hit.t - clickedAt >= 50 && hit.t - clickedAt <= 1900)
+        const judged = hits.filter((hit) => hit.t >= 50 && hit.t <= 1900)
         expect(judged.length).toBeGreaterThan(60)
         const opacities: number[] = []
         for (const hit of judged) {
@@ -211,16 +213,10 @@ for (const [suffix, query] of [
         for (const cycle of [1, 2]) {
             await page.click('#one')
             await page.waitForTimeout(2500)
-            const { hits, clickedAt } = await recordPainted(
-                page,
-                () => page.click('#close'),
-                2400,
-                [],
-                ['#card', '#one']
+            const hits = sinceClick(
+                await recordPainted(page, () => page.click('#close'), 2400, [], ['#card', '#one'])
             )
-            const judged = hits.filter(
-                (hit) => hit.t - clickedAt >= 50 && hit.t - clickedAt <= 1900
-            )
+            const judged = hits.filter((hit) => hit.t >= 50 && hit.t <= 1900)
             expect(judged.length, `cycle ${cycle}`).toBeGreaterThan(60)
             const opacities: number[] = []
             for (const hit of judged) {
