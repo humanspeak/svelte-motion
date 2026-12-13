@@ -165,3 +165,10 @@ dynamic, pass the dynamic value to `scoped:class` instead:
 ```svelte
 <motion.div scoped:class={['card', { active }]} />
 ```
+
+## See also
+
+- [Scoped Motion Classes interactive example](/examples/scoped-motion-classes) — parent-scoped CSS selectors on `motion.*` tags
+- [Get started](/docs) — installing Svelte Motion and animating your first component
+- [Object style MotionValues](/docs/object-style-motion-values) — drive inline styles and CSS variables with motion values
+- [Tree Shaking](/docs/tree-shaking) — importing named `Motion*` components alongside scoped classes

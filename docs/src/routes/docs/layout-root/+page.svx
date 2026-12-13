@@ -117,4 +117,13 @@ A shared `layoutId` crossfade with an element that is still exiting (an `exit` a
 follow the root yet: the exiting element stays where it was while the new one animates. Without `exit`, the handoff
 works as described above.
 
+## See also
+
+- [layoutRoot & layoutAnchor interactive example](/examples/layout-root) — sidebar tab underline and centered anchor demos
+- [Layout Animations](/docs/layout-animations) — `layout`, `layoutId`, `layoutScroll`, and `<LayoutGroup>`
+- [layoutDependency](/docs/layout-dependency) — gate FLIP re-measurement on frequently re-rendering elements
+- [AnimatePresence](/docs/animate-presence) — coordinating shared `layoutId` handoffs with exit animations
+
+---
+
 Based on Motion's [`layoutRoot`](https://motion.dev/docs/react-layout-animations#layoutroot) and `layoutAnchor` props.

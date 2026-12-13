@@ -310,4 +310,13 @@ Variants let you give names to animation states and reference them by string. Pa
 
 ## Learn next
 
-That's a quick overview of Svelte Motion's basic features. Next, explore animation patterns, layout, and gestures—or dive straight into our examples.
+That's a quick overview of Svelte Motion's core API. From here, dive into the guides and demos that match what you're building:
+
+- [Gestures](/docs/gestures) — `whileHover`, `whileTap`, `whileFocus`, `whileInView`, and [Drag](/docs/drag)
+- [AnimatePresence](/docs/animate-presence) — exit animations, owned children, and shared `layoutId` crossfades
+- [Variants](/docs/variants) & [useCycle](/docs/use-cycle) — reusable named states and interactive state cycling
+- [Motion values overview](/docs/motion-values) — `useSpring`, `useTransform`, `useScroll`, and render-free reactivity
+- [Animated Button (shadcn)](/docs/shadcn-button), [Animated Tabs (shadcn)](/docs/shadcn-tabs), and [Armed Buttons](/docs/armed-buttons) — production UI components and destructive-action microinteractions
+- [Interactive animation examples](/examples) — browse every live, copy-pasteable demo
+- [Compare Svelte Motion](/compare) — side-by-side comparisons with Framer Motion, Motion One, and GSAP
+- [Migrating from svelte-motion](/blog/migrating-from-svelte-motion) — upgrade guide if you're moving off the legacy Svelte 4 package

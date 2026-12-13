@@ -132,4 +132,13 @@ measurement is gated on changes to this value; while it is `undefined`,
 measurement follows the default render-driven behavior. Requires `layout` to be
 enabled.
 
+## See also
+
+- [layoutDependency interactive example](/examples/layout-dependency) — compare gated vs. continuous FLIP measurement live
+- [Layout Animations](/docs/layout-animations) — `layout`, `layoutId`, `layoutScroll`, and `<LayoutGroup>` guide
+- [layoutRoot & layoutAnchor](/docs/layout-root) — scope and anchor relative layout projection
+- [AnimatePresence](/docs/animate-presence) — owned presence flips and exit animations
+
+---
+
 Based on [Motion's layoutDependency prop](https://motion.dev/docs/react-motion-component#layoutdependency).

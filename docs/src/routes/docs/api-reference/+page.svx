@@ -153,7 +153,7 @@ import {
 } from '@humanspeak/svelte-motion'
 ```
 
-Useful when you need to drive an animation programmatically — e.g. `animate(element, { x: 100 })` — outside the `motion.<tag>` component flow.
+Useful when you need to drive an animation programmatically — e.g. `animate(element, { x: 100 })` — outside the `motion.<tag>` component flow. See [`createScopedAnimate`](/docs/create-scoped-animate) and [`useAnimate`](/docs/use-animate) for selector-scoped imperative animation.
 
 ### Motion paths
 
@@ -249,6 +249,11 @@ Both are tracked at `^12.40.0` and bumped in lockstep with React framer-motion r
 - [Tree shaking](/docs/tree-shaking) — per-tag named-component imports
 - [Style string](/docs/style-string) — build CSS style strings with automatic unit handling
 - [Motion values overview](/docs/motion-values) — composable reactive primitives
+- [onUpdate](/docs/on-update) — read every resolved motion value once per frame
+- [SVG Animation](/docs/svg-animation) — drive SVG attributes, filters, and path drawing with motion values
+- [transition.mixer](/docs/transition-mixer) — custom value blenders for morphing mismatched SVG paths
+- [useAnimationControls](/docs/use-animation-controls) — coordinate `motion.*` components from a shared controller
+- [useCycle](/docs/use-cycle) — cycle through animation states on click or gesture
 
 ---
 

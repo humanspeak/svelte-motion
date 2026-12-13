@@ -146,3 +146,10 @@ All standard [shadcn-svelte Button props](https://www.shadcn-svelte.com/docs/com
 | `variant` | `string` | `"default"` | Visual variant |
 | `size` | `string` | `"default"` | Size variant |
 | `href` | `string` | — | Renders as `<a>` (or `motion.a`) when set |
+
+## See also
+
+- [Animated Tabs (shadcn)](/docs/shadcn-tabs) — drop-in animated shadcn-svelte Tabs with a sliding `layoutId` indicator
+- [Armed Buttons](/docs/armed-buttons) — two-step destructive action button microinteractions
+- [Gestures](/docs/gestures) — `whileHover`, `whileTap`, and spring press tuning
+- [Animated Button interactive example](/examples/animated-button) — standalone animated button demo

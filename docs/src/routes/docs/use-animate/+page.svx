@@ -225,6 +225,12 @@ promise, and adds the timeline methods in [Timelines](#timelines). The
 
 ## See also
 
+- [useAnimate interactive example](/examples/use-animate) &mdash; scoped selector sequences and mutable timelines
+- [createScopedAnimate](/docs/create-scoped-animate) &mdash; bind a scoped `animate()` function to any element
+- [scopeMotion](/docs/scope-motion) &mdash; breakpoint-aware animation scopes with reset and cleanup
+- [useAnimationControls](/docs/use-animation-controls) &mdash; coordinate `motion.*` components from a shared imperative controller
+- [MotionConfig](/docs/motion-config) &mdash; configure `reducedMotion` and `skipAnimations` for scoped timelines
+- [Svelte Motion vs GSAP](/compare/gsap) &mdash; compare imperative timelines with declarative component animations
 - [animate](https://motion.dev/docs/animate) &mdash; the underlying imperative
   API that powers `useAnimate`.
 - [stagger](https://motion.dev/docs/stagger) &mdash; helper that produces

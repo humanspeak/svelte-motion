@@ -434,7 +434,7 @@
                 <div class="cta-row">
                     <a class="pri" href="/docs" onclick={captureGetStarted}>get started ↗</a>
                     <a href="/docs/animate-presence">api reference</a>
-                    <a href="/examples">examples</a>
+                    <a href="/examples">live animation examples</a>
                     <MotionButton
                         class="inst"
                         type="button"

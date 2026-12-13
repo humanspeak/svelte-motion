@@ -85,7 +85,7 @@ Reach for `useFollowValue` when you want a non-spring transition or when you're 
 </script>
 ```
 
-All `SpringOptions` are accepted: `stiffness`, `damping`, `mass`, `velocity`, `restDelta`, `restSpeed`, `duration`, `visualDuration`, `bounce`. See [`useSpring`](/docs/use-spring#options) for the per-option semantics.
+All `SpringOptions` are accepted: `stiffness`, `damping`, `mass`, `velocity`, `restDelta`, `restSpeed`, `duration`, `visualDuration`, `bounce`. See [`useSpring`](/docs/use-spring#configuration) for the per-option semantics.
 
 ### Tween
 

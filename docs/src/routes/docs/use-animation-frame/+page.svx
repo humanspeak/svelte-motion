@@ -188,9 +188,10 @@ For declarative animations, consider using the `motion` component with `animate`
 
 ## See also
 
-- [useTime](/docs/use-time) - For reactive time stores
+- [useTime](/docs/use-time) - For reactive time motion values
+- [onUpdate](/docs/on-update) - Read every latest motion value once per frame on a motion component
 - [Motion component](/docs) - For declarative animations
-- [Examples](/examples) - See useAnimationFrame in action
+- [useAnimationFrame interactive example](/examples/use-animation-frame) - See frame-by-frame animations in action
 
 ---
 

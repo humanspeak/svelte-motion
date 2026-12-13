@@ -1,3 +1,4 @@
+import { docsSections } from '#lib/docsNav.js'
 import sitemapManifest from '#lib/sitemap-manifest.json'
 
 /**
@@ -373,6 +374,93 @@ const formatTitle = (slug: string): string =>
         .split('-')
         .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
         .join(' ')
+
+export type ExampleDocLink = {
+    /** Existing `/docs/...` route that explains the API behind this example. */
+    href: string
+    /** Human-readable topic name for descriptive anchor text. */
+    title: string
+}
+
+/**
+ * Explicit `/examples/<slug>` → `/docs/...` mapping for demos whose slug does
+ * not match a `/docs/<slug>` route 1:1. Every target must exist in `docsSections`.
+ */
+const EXAMPLE_DOC_OVERRIDES: Record<string, string> = {
+    'ai-glow-border': '/docs/svg-animation',
+    'ai-gradient-card': '/docs/use-motion-template',
+    'animated-button': '/docs/shadcn-button',
+    'animated-tabs': '/docs/shadcn-tabs',
+    'characters-remaining': '/docs/use-spring',
+    'color-interpolation': '/docs/use-transform',
+    'conic-gradient': '/docs/use-transform',
+    'drag-constraints': '/docs/drag',
+    'drag-transforms': '/docs/drag',
+    'fancy-like-button': '/docs/gestures',
+    'grid-exit': '/docs/animate-presence',
+    'hover-and-tap': '/docs/gestures',
+    'html-content': '/docs/animate-presence',
+    keyframes: '/docs/inertia',
+    'layout-group': '/docs/layout-animations',
+    'layout-scroll': '/docs/layout-animations',
+    'layout-velocity': '/docs/layout-animations',
+    'mobile-drawer': '/docs/drag',
+    'motion-path': '/docs/svg-animation',
+    'multi-state-badge': '/docs/animate-presence',
+    'notifications-stack': '/docs/animate-presence',
+    'path-morphing': '/docs/transition-mixer',
+    'presence-crossfade': '/docs/animate-presence',
+    reordering: '/docs/reorder',
+    rotate: '/docs',
+    'scroll-progress': '/docs/use-scroll',
+    'shared-layout-animation': '/docs/layout-animations',
+    'svg-css-variables': '/docs/svg-animation',
+    'tab-select': '/docs/layout-animations',
+    'tap-options': '/docs/gestures',
+    'toggle-switch': '/docs/layout-animations',
+    'use-time-synced': '/docs/use-time',
+    'vanilla-drag': '/docs/drag',
+    'variants-basic': '/docs/variants',
+    'variants-dynamic': '/docs/variants',
+    'variants-propagation': '/docs/variants',
+    'variants-while-hover': '/docs/variants',
+    'velocity-interrupts': '/docs/gestures',
+    'while-focus': '/docs/gestures',
+    'while-in-view': '/docs/gestures'
+}
+
+/**
+ * Friendlier standalone labels for doc routes whose sidebar title assumes the
+ * surrounding section heading (e.g. "Overview" under "Motion values").
+ */
+const DOC_TITLE_OVERRIDES: Record<string, string> = {
+    '/docs': 'Svelte Motion getting started',
+    '/docs/gestures': 'Gestures',
+    '/docs/motion-values': 'Motion values',
+    '/docs/shadcn-button': 'Animated Button (shadcn)',
+    '/docs/shadcn-tabs': 'Animated Tabs (shadcn)'
+}
+
+const DOC_TITLES_BY_HREF: Map<string, string> = new Map(
+    docsSections.flatMap((section) =>
+        section.items.map((item) => [item.href, DOC_TITLE_OVERRIDES[item.href] ?? item.title])
+    )
+)
+
+/**
+ * Resolve the canonical `/docs/...` page for an example slug. Checks explicit
+ * overrides first, then falls back to an exact `/docs/<slug>` match verified
+ * against the docs sidebar nav.
+ *
+ * @param slug - Example directory slug (e.g. `animate-presence` or `grid-exit`).
+ * @returns The matching doc route and topic title, or `null` if unknown.
+ */
+export const getExampleDocLink = (slug: string): ExampleDocLink | null => {
+    const href = EXAMPLE_DOC_OVERRIDES[slug] ?? `/docs/${slug}`
+    const title = DOC_TITLES_BY_HREF.get(href)
+    if (!title) return null
+    return { href, title }
+}
 
 /**
  * List every example page in canonical order — the sitemap manifest's

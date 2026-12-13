@@ -86,6 +86,15 @@ MotionValue without manual subscription code.
 `motionValue` must be a MotionValue whose current value is a `number` or
 `string`.
 
+## See also
+
+- [MotionValue children interactive example](/examples/motion-value-children) — live text readouts driven by `MotionValue`
+- [Motion values overview](/docs/motion-values) — reactive primitives that update outside Svelte's render cycle
+- [Object style MotionValues](/docs/object-style-motion-values) — bind `MotionValue`s directly to object-form `style` props
+- [useTransform](/docs/use-transform) — map and format motion values into display strings
+
+---
+
 Based on Motion's DOM `children` handling in
 `packages/framer-motion/src/render/dom/use-render.ts` and
 `use-motion-value-child.ts`.

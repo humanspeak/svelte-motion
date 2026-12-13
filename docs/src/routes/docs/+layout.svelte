@@ -9,9 +9,11 @@
         SidebarV2,
         TableOfContentsV2,
         DocSlugStrip,
+        PagerV2,
         getBreadcrumbContext,
         enhanceCodeBlocks,
         extractHeadings,
+        type PagerItem,
         type TocHeading
     } from '@humanspeak/docs-kit'
     import { docsConfig } from '#lib/docs-config.js'
@@ -26,6 +28,15 @@
     const PKG_VERSION = rootPkg.version
 
     const { children, data } = $props()
+
+    // Ordered walk of the sidebar nav = the pager's collection. `№` numbering
+    // and prev/next order both come straight from `docsSections` order.
+    const pagerItems: PagerItem[] = docsSections.flatMap((section) =>
+        section.items.map((item) => ({
+            href: item.href,
+            label: `${item.title}.`
+        }))
+    )
 
     /** Pretty slug for the brut strip — "/docs" → "index", "/docs/use-spring" → "use-spring". */
     const docSlug = $derived.by(() => {
@@ -176,19 +187,28 @@
 
         <!-- Main content area -->
         <main class="min-w-0 flex-1">
-            <div class="flex min-w-0">
-                <!-- Content -->
-                <article
-                    bind:this={contentElement}
-                    use:enhanceCodeBlocks
-                    class="min-w-0 flex-1 px-4 py-8 sm:px-6 lg:px-8"
-                >
-                    <div
-                        class="prose-v2 prose max-w-none text-text-primary prose-slate dark:prose-invert prose-headings:scroll-mt-20"
+            <div class="flex min-h-full min-w-0">
+                <!-- Content column: article plus sequential prev/next pager pinned beneath it -->
+                <div class="flex min-w-0 flex-1 flex-col">
+                    <article
+                        bind:this={contentElement}
+                        use:enhanceCodeBlocks
+                        class="min-w-0 flex-1 px-4 py-8 sm:px-6 lg:px-8"
                     >
-                        {@render children()}
+                        <div
+                            class="prose-v2 prose max-w-none text-text-primary prose-slate dark:prose-invert prose-headings:scroll-mt-20"
+                        >
+                            {@render children()}
+                        </div>
+                    </article>
+                    <div class="brut-tokens not-prose">
+                        <PagerV2
+                            items={pagerItems}
+                            counterLabel="doc"
+                            ariaLabel="Docs pagination"
+                        />
                     </div>
-                </article>
+                </div>
 
                 <!-- Right sidebar - Table of Contents -->
                 <aside

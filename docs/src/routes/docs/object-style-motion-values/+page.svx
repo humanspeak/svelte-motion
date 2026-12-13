@@ -94,5 +94,15 @@ transform properties. Use strings when a value needs a specific unit.
 Object-form `style` accepts CSS property names, CSS variables, and Motion
 transform shortcuts. Values may be strings, numbers, or MotionValues.
 
+## See also
+
+- [Object style MotionValues interactive example](/examples/object-style-motion-values) — live transforms, CSS variables, and static styles
+- [Motion values overview](/docs/motion-values) — creating and composing reactive motion values
+- [MotionValue children](/docs/motion-value-children) — render a `MotionValue` directly as live text content
+- [styleString](/docs/style-string) — helper for building string-form CSS `style` attributes
+- [transformTemplate](/docs/transform-template) — customize the generated CSS `transform` string
+
+---
+
 This matches Motion's style MotionValue path in `motion-dom`:
 `packages/motion-dom/src/effects/style/index.ts`.

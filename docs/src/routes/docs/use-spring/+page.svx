@@ -385,6 +385,7 @@ Try [useFollowValue](/examples/use-follow-value): four spring settings and two t
 
 ## See also
 
+- [useFollowValue](/docs/use-follow-value) — follow any source with spring, tween, inertia, or keyframes.
 - [useVelocity](/docs/use-velocity) — track the velocity of a spring or any motion value.
 - [useTransform](/docs/use-transform) — map spring values to other ranges.
 - [useMotionTemplate](/docs/use-motion-template) — compose CSS strings from spring values.

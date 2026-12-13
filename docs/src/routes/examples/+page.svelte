@@ -60,7 +60,7 @@
                 href: '/examples/animate-presence',
                 primary: true
             },
-            { label: 'get started', href: '/docs/getting-started' },
+            { label: 'get started', href: '/docs' },
             { label: 'compare', href: '/compare' }
         ]
     }}

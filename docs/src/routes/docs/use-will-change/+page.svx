@@ -69,4 +69,13 @@ Returns a `MotionValue<string>` (so it composes with object-form `style`) with
 an extra `add(name)` method the runtime calls as animations start. Assign it to
 `style.willChange`.
 
+## See also
+
+- [useWillChange interactive example](/examples/use-will-change) — watch `will-change` flip from `auto` to `transform` on animation start
+- [Object style MotionValues](/docs/object-style-motion-values) — pass `willChange` into object-form `style` props
+- [Optimized appear](/docs/optimized-appear) — start SSR appear animations before hydration
+- [Tree Shaking](/docs/tree-shaking) — reduce bundle size with named `Motion*` imports
+
+---
+
 Based on [Motion's useWillChange hook](https://motion.dev/docs/react-use-will-change).

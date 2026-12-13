@@ -289,6 +289,7 @@ Works seamlessly with motion components:
 
 ## See also
 
+- [Object style MotionValues](/docs/object-style-motion-values) - Pass `MotionValue`s directly into object-form `style` props without string building
 - [useTime](/docs/use-time) - Time-based reactive values
 - [useTransform](/docs/use-transform) - Transform and map values
-- [Examples](/examples) - See styleString in action
+- [styleString interactive example](/examples/style-string) - See `styleString` unit handling and transforms in action

@@ -250,6 +250,8 @@ Nested groups chain by default (`inherit={true}`), so a `<LayoutGroup id="inner"
 ## Related
 
 - [AnimatePresence](/docs/animate-presence) — Coordinate enter/exit animations
+- [layoutDependency](/docs/layout-dependency) — Gate FLIP re-measurement on frequently re-rendering elements
+- [layoutRoot & layoutAnchor](/docs/layout-root) — Animate shared layout relative to a layout root, and anchor relative projection
+- [Animated Tabs (shadcn)](/docs/shadcn-tabs) — Production tab component with a sliding `layoutId` indicator
 - [Shared Layout Animation example](/examples/shared-layout-animation) — Full interactive demo
 - [LayoutGroup example](/examples/layout-group) — Two sibling tab strips reusing the same `layoutId` without crossing over
-- [layoutRoot & layoutAnchor](/docs/layout-root) — Animate shared layout relative to a layout root, and anchor relative projection
