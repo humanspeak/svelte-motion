@@ -315,6 +315,26 @@ export const competitors: Competitor[] = [
     }
 ]
 
+/**
+ * Competitor-specific example deep links rendered in the ComparisonPageV2
+ * masthead — each points at the live demo that best illustrates where
+ * Svelte Motion differs from that competitor.
+ */
+export const exampleLinks: Record<string, { href: string; label: string }> = {
+    'framer-motion': {
+        href: '/examples/animate-presence',
+        label: 'AnimatePresence exit example'
+    },
+    'motion-one': {
+        href: '/examples/shared-layout-animation',
+        label: 'shared layout animation example'
+    },
+    gsap: {
+        href: '/examples/use-animate',
+        label: 'useAnimate timeline example'
+    }
+}
+
 export function getCompetitor(slug: string): Competitor | undefined {
     return competitors.find((c) => c.slug === slug)
 }

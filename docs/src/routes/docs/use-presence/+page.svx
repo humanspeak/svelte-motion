@@ -211,6 +211,8 @@ wrapper enters its exit hold. The callback completes only this consumer.
 ## See also
 
 - [AnimatePresence](/docs/animate-presence) — the parent component.
+- [usePresenceData](/docs/use-presence-data) — read `AnimatePresence` `custom` data from inside entering or exiting children.
+- [AnimatePresence custom](/docs/animate-presence-custom) — forward dynamic data into exiting variants.
 - [`motion.*` `exit` prop](https://motion.dev/docs/react-motion-component#exit) —
   declarative alternative when a built-in transform/style animation is enough.
 

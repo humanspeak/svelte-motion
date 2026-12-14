@@ -56,6 +56,7 @@ Every hook has a component-free counterpart — `motionValue`, `springValue`, `t
 | Hook | Returns | Read pattern |
 | --- | --- | --- |
 | [`useSpring`](/docs/use-spring) | `MotionValue<number \| string>` | `spring.current` (preferred) or `$spring` |
+| [`useFollowValue`](/docs/use-follow-value) | `MotionValue<number \| string>` | `follow.current` (preferred) or `$follow` |
 | [`useMotionValue`](/docs/motion-values) | `MotionValue<T>` | `mv.current` (preferred) or `$mv` |
 | [`useTransform`](/docs/use-transform) | `MotionValue<T>` | `transformed.current` (preferred) or `$transformed` |
 | [`useScroll`](/docs/use-scroll) | `{ scrollX, scrollY, scrollXProgress, scrollYProgress }` of `MotionValue<number>` | `scrollY.current` (preferred) or `$scrollY` |
@@ -215,6 +216,11 @@ Every motion-value-producing hook in this library returns a value implementing t
 
 ## See also
 
+- [useFollowValue](/docs/use-follow-value) — follow any source with spring, tween, inertia, or keyframes
+- [MotionValue children](/docs/motion-value-children) — render a `MotionValue` directly as live text content
+- [Object style MotionValues](/docs/object-style-motion-values) — pass `MotionValue`s directly to object-form `style` props
+- [useWillChange](/docs/use-will-change) — auto-managed `will-change` motion value for compositor hints
+- [SVG Animation](/docs/svg-animation) — bind motion values directly to SVG attributes and filter primitives
 - [useMotionTemplate](/docs/use-motion-template) — compose CSS strings from motion values
 - [useMotionValueEvent](/docs/use-motion-value-event) — subscribe to change events with cleanup
 - [useScroll](/docs/use-scroll) — create scroll-linked motion values

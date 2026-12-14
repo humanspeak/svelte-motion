@@ -2,6 +2,7 @@
     import { enhanceCodeBlocks, ExampleLayoutV2 } from '@humanspeak/docs-kit'
     import { MotionConfig } from '@humanspeak/svelte-motion'
     import favicon from '#lib/assets/logo.svg'
+    import ExampleDocLink from '#lib/components/general/ExampleDocLink.svelte'
     import ExamplePager from '#lib/components/general/ExamplePager.svelte'
     import { docsConfig } from '#lib/docs-config.js'
     import { headerNav } from '#lib/docsNav.js'
@@ -34,6 +35,16 @@
             {@render children?.()}
         </MotionConfig>
         <!-- Renders only on example detail routes; no-op on the index. -->
-        <ExamplePager />
+        <div class="ex-footer-stack mt-auto pt-8">
+            <ExampleDocLink />
+            <ExamplePager />
+        </div>
     </div>
 </ExampleLayoutV2>
+
+<style>
+    .ex-footer-stack :global(.dk-pager-push) {
+        margin-top: 0;
+        padding-top: 0;
+    }
+</style>

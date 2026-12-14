@@ -142,3 +142,11 @@ Create one `arc()` instance for all animations on the same component. The path k
 ```
 
 In Svelte, an inline `transition={{ path: arc() }}` can be re-evaluated whenever a reactive dependency in that expression changes, discarding the continuity state.
+
+## See also
+
+- [arc() interactive example](/examples/arc) — curved keyframes, tangent rotation, and shared layout paths
+- [Layout Animations](/docs/layout-animations) — FLIP and shared `layoutId` transitions with `transition.layout.path`
+- [useAnimate](/docs/use-animate) — imperative animations and timelines that accept `path: arc()`
+- [useSpring](/docs/use-spring) — spring transitions that compose with curved motion paths
+- [API Reference](/docs/api-reference) — exported types and re-exported `motion` helpers

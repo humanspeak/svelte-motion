@@ -45,29 +45,29 @@
             "motion-one drag row/consThem stale since Motion 14.4.0 -- HUM-19"
         ],
         "framer-motion": {
-            "validated_against_version": "15.0.1",
-            "note": "Tier 2 14.14.0->15.0.1 (SVG-as-styles, presence inert, adaptive accel, async layout/drag, Reorder early-press fix): perf/bundle/internal only; no them: flips. Checked 2026-12-08."
+            "validated_against_version": "15.0.2",
+            "note": "Tier 2 15.0.1->15.0.2 (adaptive acceleration rules, motion-dom internal): no them: flips. Checked 2026-12-13."
         },
         "gsap": {
             "validated_against_version": "3.15.1",
-            "note": "Tier 2 3.15.0->3.15.1: fixes only; no them: flips. Checked 2026-11-04; unchanged through 2026-12-08."
+            "note": "Tier 2 3.15.0->3.15.1: fixes only; no them: flips. Checked 2026-11-04; unchanged through 2026-12-13."
         },
         "motion": {
-            "validated_against_version": "15.0.1",
-            "note": "Tier 2 14.14.0->15.0.1: no new flips; drag row still stale -- HUM-19. Checked 2026-12-08."
+            "validated_against_version": "15.0.2",
+            "note": "Tier 2 15.0.1->15.0.2: no new flips; drag row still stale -- HUM-19. Checked 2026-12-13."
         }
     },
-    "last_run": "2026-12-08",
+    "last_run": "2026-12-13",
     "notes": {
-        "competitive": "No Svelte rival, gsap or watchlist releases since 12-03.",
-        "downloads": "self 4574 (+3%), motion-sv 41844 (+37%, ~9x us), namesake 17102 (+16%), svelte-gestures 52256 (+24%), svelte-inview 28444 (+35%), animotion 3806 (+42%), neodrag +21%. Niche-wide rise; our share slipped.",
+        "competitive": "No Svelte rival, gsap or watchlist releases since 12-08.",
+        "downloads": "self 6901 (+51%), motion-sv 45200 (+8%, ~6.5x us), namesake 14468 (-15%), animotion 7781 (+104%, now > us), svelte-gestures 48822 (-7%), svelte-inview 30408 (+7%), neodrag 20196 (+3%).",
         "gaps": "MotionConfig features/isValidProp remains.",
         "seo": "SEO not enabled in config.",
-        "triage": "Inbox clear; no bots (2026-12-08).",
-        "upstream": "14.14.0 -> 15.0.1. 15.0.0 ported in PR #522 (waits on #521); 15.0.1 early-press fix not yet ported.",
-        "self": "Still 2.14.1. Local checkout feat/motion-14.12.0 squash-merged (#516), 7 behind main.",
+        "triage": "Inbox clear; 5 dependabot PRs #525-#529 incl. @sveltejs/kit 3.1.1 major (2026-12-13).",
+        "upstream": "15.0.2 shipped as npm 15.0.2 (#524); parity current.",
+        "self": "15.0.2 (2026-12-09). Local checkout feat/motion-15.0.2 squash-merged (#524), 2 behind main.",
         "positioning": "motion.dev/docs/svelte official guide (vanilla motion via @attach; first Wayback capture 2026-10-10) -- reported 2026-11-21, do not re-announce unless it changes.",
-        "discovery": "2026-12-08 pass: no new entrants (mercury 105 DL/wk; dialkit = multi-framework tuning devtool, adjacent, not a candidate)."
+        "discovery": "2026-12-13 pass: no new entrants (mercury 320/wk, rune-scroller 88/wk, animated-svelte 6/wk). Watch animotion growth for promotion to competitor."
     },
     "open_gaps": [
         {
@@ -80,25 +80,46 @@
     "project": "@humanspeak/svelte-motion",
     "run_type": "delta",
     "snapshot": {
-        "fetched_at": "2026-12-08T06:01:30Z",
+        "fetched_at": "2026-12-13T06:00:52Z",
         "project": "@humanspeak/svelte-motion",
         "self": {
             "npm": "@humanspeak/svelte-motion",
             "repo": "humanspeak/svelte-motion",
-            "latest_version": "2.14.1",
-            "last_publish": "2026-11-22",
+            "latest_version": "15.0.2",
+            "last_publish": "2026-12-09",
             "first_publish": "2025-02-21",
-            "weekly_downloads": 4574,
+            "weekly_downloads": 6901,
             "peer_deps": {
                 "svelte": "^5.0.0"
             },
             "svelte_peer": "^5.0.0",
             "error": null,
-            "stars": 111,
+            "stars": 113,
             "archived": false,
-            "pushed_at": "2026-12-08",
-            "last_release": "2026-11-22",
+            "pushed_at": "2026-12-09",
+            "last_release": "2026-12-09",
             "recent_releases": [
+                {
+                    "version": "v15.0.2",
+                    "date": "2026-12-09",
+                    "notes": "Changes in this Release\nchore(deps): upgrade motion and motion-dom to 15.0.2\n\nFor more details, see the [Pull Request](https://github.com/humanspeak/svelte-motion/pull/524)",
+                    "notes_truncated": false,
+                    "url": "https://github.com/humanspeak/svelte-motion/releases/tag/v15.0.2"
+                },
+                {
+                    "version": "v15.0.0",
+                    "date": "2026-12-09",
+                    "notes": "Changes in this Release\nfeat: upgrade to Motion 15.0.0\n\nFor more details, see the [Pull Request](https://github.com/humanspeak/svelte-motion/pull/522)",
+                    "notes_truncated": false,
+                    "url": "https://github.com/humanspeak/svelte-motion/releases/tag/v15.0.0"
+                },
+                {
+                    "version": "v2.14.2",
+                    "date": "2026-12-08",
+                    "notes": "Changes in this Release\nci: e2e in Chromium and Firefox on Blacksmith, plus the Firefox fixes\n\nFor more details, see the [Pull Request](https://github.com/humanspeak/svelte-motion/pull/521)",
+                    "notes_truncated": false,
+                    "url": "https://github.com/humanspeak/svelte-motion/releases/tag/v2.14.2"
+                },
                 {
                     "version": "v2.14.1",
                     "date": "2026-11-22",
@@ -182,27 +203,6 @@
                     "notes": "Changes in this Release\nfeat: align with Motion 13.5.0 and accelerate scroll-linked values\n\nFor more details, see the [Pull Request](https://github.com/humanspeak/svelte-motion/pull/491)",
                     "notes_truncated": false,
                     "url": "https://github.com/humanspeak/svelte-motion/releases/tag/v1.4.7"
-                },
-                {
-                    "version": "v1.4.6",
-                    "date": "2026-09-30",
-                    "notes": "Changes in this Release",
-                    "notes_truncated": false,
-                    "url": "https://github.com/humanspeak/svelte-motion/releases/tag/v1.4.6"
-                },
-                {
-                    "version": "v1.5.0",
-                    "date": "2026-09-29",
-                    "notes": "Changes in this Release\nfeat: Motion 13.4.5 parity with LayoutGroup node groups\n\nFor more details, see the [Pull Request](https://github.com/humanspeak/svelte-motion/pull/487)",
-                    "notes_truncated": false,
-                    "url": "https://github.com/humanspeak/svelte-motion/releases/tag/v1.5.0"
-                },
-                {
-                    "version": "v1.4.4",
-                    "date": "2026-09-26",
-                    "notes": "Changes in this Release\nfix: align Motion 13.4.4 behavior and strengthen release coverage\n\nFor more details, see the [Pull Request](https://github.com/humanspeak/svelte-motion/pull/484)",
-                    "notes_truncated": false,
-                    "url": "https://github.com/humanspeak/svelte-motion/releases/tag/v1.4.4"
                 }
             ]
         },
@@ -210,10 +210,10 @@
             {
                 "npm": "motion",
                 "repo": "motiondivision/motion",
-                "latest_version": "15.0.1",
-                "last_publish": "2026-12-04",
+                "latest_version": "15.0.2",
+                "last_publish": "2026-12-08",
                 "first_publish": "2013-12-26",
-                "weekly_downloads": 42108378,
+                "weekly_downloads": 43660718,
                 "peer_deps": {
                     "react": "^18.0.0 || ^19.0.0",
                     "remix": "^3.1.0",
@@ -221,19 +221,19 @@
                 },
                 "svelte_peer": null,
                 "error": null,
-                "stars": 36194,
+                "stars": 36338,
                 "archived": false,
-                "pushed_at": "2026-12-08",
+                "pushed_at": "2026-12-13",
                 "last_release": null,
                 "recent_releases": []
             },
             {
                 "npm": "framer-motion",
                 "repo": null,
-                "latest_version": "15.0.1",
-                "last_publish": "2026-12-04",
+                "latest_version": "15.0.2",
+                "last_publish": "2026-12-08",
                 "first_publish": "2019-01-14",
-                "weekly_downloads": 76866683,
+                "weekly_downloads": 78031791,
                 "peer_deps": {
                     "react": "^18.0.0 || ^19.0.0",
                     "remix": "^3.1.0",
@@ -255,7 +255,7 @@
                 "latest_version": "0.2.2",
                 "last_publish": "2026-10-15",
                 "first_publish": "2025-01-09",
-                "weekly_downloads": 41844,
+                "weekly_downloads": 45200,
                 "peer_deps": {
                     "svelte": "^5.40.0"
                 },
@@ -302,7 +302,7 @@
                 "latest_version": "0.12.2",
                 "last_publish": "2024-02-27",
                 "first_publish": "2021-04-26",
-                "weekly_downloads": 17102,
+                "weekly_downloads": 14468,
                 "peer_deps": {
                     "svelte": ">=3.35.0 || ^4.0.0 || ^5.0.0 || ^5.0.0-next.0"
                 },
@@ -320,11 +320,11 @@
                 "latest_version": "3.15.1",
                 "last_publish": "2026-11-04",
                 "first_publish": "2014-08-25",
-                "weekly_downloads": 9109019,
+                "weekly_downloads": 9131449,
                 "peer_deps": null,
                 "svelte_peer": null,
                 "error": null,
-                "stars": 31996,
+                "stars": 32184,
                 "archived": false,
                 "pushed_at": "2026-11-04",
                 "last_release": null,
@@ -338,7 +338,7 @@
                 "latest_version": "2.0.3",
                 "last_publish": "2026-05-02",
                 "first_publish": "2023-11-09",
-                "weekly_downloads": 3806,
+                "weekly_downloads": 7781,
                 "peer_deps": {
                     "svelte": "^5.0.0"
                 },
@@ -356,7 +356,7 @@
                 "latest_version": "0.0.1",
                 "last_publish": "2024-11-25",
                 "first_publish": "2024-11-25",
-                "weekly_downloads": 174,
+                "weekly_downloads": 133,
                 "peer_deps": {
                     "motion": "^11.11.17",
                     "svelte": "^5.0.0"
@@ -375,7 +375,7 @@
                 "latest_version": "2.3.3",
                 "last_publish": "2025-06-18",
                 "first_publish": "2022-01-26",
-                "weekly_downloads": 19693,
+                "weekly_downloads": 20196,
                 "peer_deps": {
                     "svelte": "^3.0.0 || ^4.0.0 || ^5.0.0"
                 },
@@ -393,7 +393,7 @@
                 "latest_version": "5.2.2",
                 "last_publish": "2025-09-21",
                 "first_publish": "2021-06-16",
-                "weekly_downloads": 52256,
+                "weekly_downloads": 48822,
                 "peer_deps": null,
                 "svelte_peer": null,
                 "error": null,
@@ -409,7 +409,7 @@
                 "latest_version": "4.0.5",
                 "last_publish": "2026-10-19",
                 "first_publish": "2020-05-22",
-                "weekly_downloads": 28444,
+                "weekly_downloads": 30408,
                 "peer_deps": {
                     "svelte": "^3.0.0 || ^4.0.0 || ^5.0.0"
                 },
@@ -424,7 +424,7 @@
         ]
     },
     "tickets": {
-        "last_checked": "2026-12-08",
+        "last_checked": "2026-12-13",
         "known": {
             "vs-motion-drag-claims": {
                 "identifier": "HUM-19",
@@ -439,12 +439,12 @@
     "upstream_status": {
         "framer-motion": {
             "api_parity_anchor": true,
-            "latest": "15.0.1"
+            "latest": "15.0.2"
         },
         "motion": {
-            "latest": "15.0.1 (npm, 2026-12-04)",
-            "consumed": "14.14.0 on main (npm 2.14.1); 15.0.0 in open PR #522 (major -> 3.0.0)",
-            "note": "15.0.1 = Reorder early-press fix (motiondivision/motion#4148, early-press.ts + VisualElementDragControls.press) -- port candidate on top of #522; reported 2026-12-08."
+            "latest": "15.0.2 (npm, 2026-12-08)",
+            "consumed": "15.0.2 on main (npm 15.0.2, #524, 2026-12-09)",
+            "note": "Lockstep with upstream; 15.0.1 early-press fix N/A (React motion-async only). Firefox SVG px workaround pending motiondivision/motion#4159."
         }
     },
     "watchlist_candidates": [

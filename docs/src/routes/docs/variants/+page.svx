@@ -392,5 +392,8 @@ If a key is missing from `variants`, it's silently skipped — useful for condit
 
 ## Related
 
-- [Motion Component](/docs) - Full API reference
-- [Examples](/examples) - See variants in action
+- [useCycle](/docs/use-cycle) - Cycle through named variant keys on interaction
+- [useAnimationControls](/docs/use-animation-controls) - Trigger variant states imperatively across multiple components
+- [AnimatePresence custom](/docs/animate-presence-custom) - Pass dynamic data into exiting variants
+- [Motion Component](/docs) - Getting started and core component guide
+- [Variants interactive example](/examples/variants-basic) - See named animation states and propagation in action

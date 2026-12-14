@@ -216,6 +216,13 @@ Styled wrapper for the trigger container. Accepts all standard HTML div attribut
 | `animate` | `object` | `{ opacity: 1, y: 0 }` | Override the content entrance animate target |
 | `transition` | `object` | `{ duration: 0.3, ease: 'easeOut' }` | Override the content entrance transition |
 
+## See also
+
+- [Animated Button (shadcn)](/docs/shadcn-button) — drop-in animated shadcn-svelte Button with spring press feedback
+- [Layout Animations](/docs/layout-animations) — how `layoutId` shared layout animations power sliding indicators
+- [AnimatePresence](/docs/animate-presence) — enter and exit coordination used by the tab indicator
+- [Animated Tabs interactive example](/examples/animated-tabs) — standalone animated tabs demo
+
 <style>
     /*
       docs-kit's prose-v2 applies `.prose-v2 h3 { margin-top: 1.8em }`, and

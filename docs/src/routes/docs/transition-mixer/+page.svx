@@ -138,4 +138,13 @@ type Transition = {
 }
 ```
 
+## See also
+
+- [transition.mixer interactive example](/examples/transition-mixer) — morph SVG paths with mismatched point counts
+- [SVG Animation](/docs/svg-animation) — animate SVG paths, attributes, and CSS variables
+- [transition.out](/docs/transition-out) — configure separate transitions when leaving an animation state
+- [useAnimate](/docs/use-animate) — imperative animations and sequences with custom mixers
+
+---
+
 Based on Motion's `transition.mixer` (Motion 14.8).

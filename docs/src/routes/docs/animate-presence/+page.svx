@@ -553,8 +553,11 @@ Keep exit animations short (200-400ms) to avoid UI feeling sluggish:
 ## Related
 
 - [Variants](/docs/variants) - Define reusable animation states
-- [Examples](/examples/animate-presence) - See AnimatePresence in action
-- [Motion Component](/docs) - Full API reference
+- [AnimatePresence custom](/docs/animate-presence-custom) - Forward dynamic data into exiting variants
+- [usePresence](/docs/use-presence) - Drive custom exit animations from a child component
+- [usePresenceData](/docs/use-presence-data) - Read parent `AnimatePresence` custom data inside entering or exiting children
+- [AnimatePresence interactive example](/examples/animate-presence) - See enter, exit, and owned-child animations in action
+- [Motion Component](/docs) - Getting started and core component overview
 
 ---
 

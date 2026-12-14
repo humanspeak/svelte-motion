@@ -102,4 +102,14 @@ transformTemplate?: TransformTemplate
 Pass a callback to any `motion.*` component. The callback receives latest
 transform shortcut values and the generated transform string.
 
+## See also
+
+- [transformTemplate interactive example](/examples/transform-template) — reshape generated CSS transform strings live
+- [Object style MotionValues](/docs/object-style-motion-values) — combine transform shortcuts and `MotionValue`s in `style`
+- [useWillChange](/docs/use-will-change) — auto-managed `will-change` hints for transform animations
+- [onUpdate](/docs/on-update) — read every resolved motion value once per frame
+- [API Reference](/docs/api-reference) — motion component props and keyframes grammar
+
+---
+
 Based on [Motion's transformTemplate prop](https://motion.dev/docs/react-motion-component#transformtemplate).

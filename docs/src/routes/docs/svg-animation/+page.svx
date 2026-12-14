@@ -245,3 +245,10 @@ The same holds for `motion.lineargradient`, `motion.clippath`,
 ## CSS variable drawing
 
 Try [SVG CSS Variables](/examples/svg-css-variables) to draw, trim, and erase a glowing path. The example uses `animate()` to drive `--trim-start` and `--trim-end` directly on SVG paths, with CSS converting those values into stroke dash lengths and offsets. Replay uses Motion's sequence API; Reset restores the initial segment.
+
+## See also
+
+- [SVG Animation interactive example](/examples/svg-animation) — MotionValue-driven SVG attributes and Signal Dock telemetry
+- [transition.mixer](/docs/transition-mixer) — custom mixers for morphing SVG paths with mismatched point counts
+- [Motion values overview](/docs/motion-values) — reactive primitives that update SVG elements without re-renders
+- [useSpring](/docs/use-spring) — drive SVG coordinates, strokes, and filter primitives with spring physics

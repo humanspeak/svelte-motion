@@ -233,6 +233,14 @@ For non-component cases (vanilla DOM, custom logic that isn't a `<motion.div>`),
 - [`useInView`](/docs/use-in-view) — `IntersectionObserver`-backed in-view detection without a motion component
 - `whileHover`, `whileTap`, and `whileFocus` are best used via the motion-component props. There's no dedicated hook for those three because the prop form is the recommended path; if you need the same behaviour outside a motion component, wire up a native listener (`pointerenter`/`leave`, `pointerdown`/`up`, `focus`/`blur`) directly.
 
+## See also
+
+- [Drag](/docs/drag) — pointer drag gestures with constraints, momentum, elastic bounds, and snap-to-origin
+- [Pan](/docs/pan) — continuous pointer pan callbacks without moving the element
+- [Pinch](/docs/pinch) — multi-touch and trackpad pinch-to-zoom and rotation
+- [Armed Buttons](/docs/armed-buttons) — production destructive-action button microinteractions built with gestures and `AnimatePresence`
+- [Animated Button (shadcn)](/docs/shadcn-button) — drop-in animated shadcn-svelte button with spring tap and hover feedback
+
 ---
 
 Based on [Motion's gesture animations](https://motion.dev/docs/react-gestures) API.

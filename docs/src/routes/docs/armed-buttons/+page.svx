@@ -76,3 +76,10 @@ Keyed spans are useful here because the icon swap is the animation. The button k
 Use real `<button>` elements, preserve keyboard focus, and expose clear labels such as `aria-label="Archive insight"` when the idle state is icon-only. Disable the delete button only while the countdown is locked or a request is pending; once it is ready, the same control should be keyboard-confirmable.
 
 For destructive actions, auto-disarm abandoned state. A short timeout prevents a row from staying primed after the user moves on.
+
+## See also
+
+- [Armed Buttons interactive example](/examples/armed-buttons) — live archive confirm and delete wait microinteractions
+- [AnimatePresence](/docs/animate-presence) — enter and exit transitions for the armed confirmation reveal
+- [Gestures](/docs/gestures) — `whileHover`, `whileTap`, and keyboard-accessible press feedback
+- [Animated Button (shadcn)](/docs/shadcn-button) — drop-in animated shadcn-svelte button component

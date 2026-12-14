@@ -76,6 +76,7 @@ exiting variant at the exact moment the exit animation is resolved.
 ## Related
 
 - [`AnimatePresence`](/docs/animate-presence) — coordinate enter and exit animations
+- [`usePresenceData`](/docs/use-presence-data) — read `AnimatePresence` custom data inside entering or exiting child components
 - [`Variants`](/docs/variants) — named animation states and function-form variants
 
 Based on [Motion's AnimatePresence custom API](https://motion.dev/motion/animate-presence/#custom).
