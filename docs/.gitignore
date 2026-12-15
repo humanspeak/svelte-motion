@@ -61,3 +61,6 @@ static/compare/
 .env*
 .env.local
 .claude/
+
+# Generated Markdown mirrors of published blog posts
+/static/blog/*.md
