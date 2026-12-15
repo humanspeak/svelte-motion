@@ -13,6 +13,8 @@
      * `layoutDependency` that changes with `locked` and `moved`. The body style
      * is applied in a page-level `$effect`, which runs between the card's
      * snapshot and its measurement, where upstream's `useLayoutEffect` runs.
+     * The spacers and card sit in a block `.fixture`, because the root
+     * layout's `#sandbox` is a centring flex row.
      *
      * Driven by `e2e/layout/body-scroll-lock.spec.ts`.
      *
@@ -85,26 +87,30 @@
 
 <svelte:head>
     <title>Layout · fixed-body scroll lock</title>
+    <!-- Upstream's `html { padding-left: 30px } body { margin: 10px }`, with
+         the specificity raised to beat app.css's `html, body` reset. -->
     <style>
-        html {
+        html:root {
             padding-left: 30px;
         }
-        body {
+        html body {
             margin: 10px;
         }
     </style>
 </svelte:head>
 
-<div style="height: {moved ? 1100 : 1000}px"></div>
-<motion.div
-    bind:ref={card}
-    layout
-    layoutDependency={`${locked}-${moved}`}
-    data-testid="card"
-    style="width: 100px; height: 80px; background: #7c3aed"
-    transition={{ duration: 1, ease: 'linear' }}
-/>
-<div style="height: 1500px"></div>
+<div class="fixture">
+    <div style="height: {moved ? 1100 : 1000}px"></div>
+    <motion.div
+        bind:ref={card}
+        layout
+        layoutDependency={`${locked}-${moved}`}
+        data-testid="card"
+        style="width: 100px; height: 80px; background: #7c3aed"
+        transition={{ duration: 1, ease: 'linear' }}
+    />
+    <div style="height: 1500px"></div>
+</div>
 <div class="bar">
     <button data-testid="toggle" type="button" onclick={toggle}>
         {locked ? 'Unlock' : 'Lock'}
@@ -138,6 +144,13 @@
 </TesterPanel>
 
 <style>
+    /* The root layout's `#sandbox` is a centring flex row; stack the
+       spacers and the card in normal block flow, as upstream's page does. */
+    .fixture {
+        display: block;
+        align-self: flex-start;
+        width: 100%;
+    }
     .bar {
         position: fixed;
         top: 8px;
