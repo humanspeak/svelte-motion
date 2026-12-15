@@ -139,7 +139,8 @@
         isSVGTag,
         resolveSVGTagName,
         SVG_CSS_STYLE_PROPERTIES,
-        SVG_NAMESPACE
+        SVG_NAMESPACE,
+        svgLengthStyleValue
     } from '$lib/utils/svg'
     import {
         completeOptimizedAppearHandoff,
@@ -1918,6 +1919,9 @@
             const mounted = visualElement.current as SVGElement | null | undefined
             for (const key of Object.keys(values)) {
                 if (!isSVGStyleKey(key, mounted)) delete values[key]
+                // The slot serialises these itself, so it adds the unit the
+                // node's own writer adds (`styleValue` @ v15.0.3, #4159).
+                else values[key] = svgLengthStyleValue(key, values[key])
             }
             return isNotEmpty(values) ? values : undefined
         }
