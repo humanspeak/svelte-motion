@@ -1432,6 +1432,14 @@
                 <li>
                     <a
                         class="text-blue-300 hover:underline"
+                        href={resolve('/tests/layout-id/exit-rerender') + searchParams}
+                    >
+                        LayoutId — exit with a re-render mid-animation (Motion 15.0.3)
+                    </a>
+                </li>
+                <li>
+                    <a
+                        class="text-blue-300 hover:underline"
                         href={resolve('/tests/layout/default-transition') + searchParams}
                     >
                         Default layout transition (0.45 s, upstream parity)
