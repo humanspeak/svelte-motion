@@ -47,6 +47,7 @@
         type MotionNodeOptions,
         type PointerEventOptions,
         type PresenceContextProps,
+        type ResolvedValues,
         type TargetAndTransition,
         type Transition
     } from 'motion-dom'
@@ -1756,11 +1757,30 @@
     // owns SVG attribute writes. `e2e/svg` and `e2e/utilities/transform-template`
     // both stay green. (plan 002 Step 7)
 
+    /**
+     * Resolves a controls definition for `controls.set()`. A resolver gets
+     * `custom`, the node's current values and their velocities, as upstream's
+     * `resolveVariant` passes them (`motion-dom`
+     * `render/utils/resolve-variants.ts` `getValueState` @ v15.0.3).
+     *
+     * @param definition - The definition passed to `controls.set()`.
+     * @param node - The component's VisualElement.
+     * @returns The target to jump to, or `undefined` for an unknown label.
+     */
     const resolveAnimationControlsDefinition = (
-        definition: AnimationControlsDefinition
+        definition: AnimationControlsDefinition,
+        node: NonNullable<typeof visualElement>
     ): DOMKeyframesDefinition | undefined => {
-        const resolvedDefinition =
-            typeof definition === 'function' ? definition(effectiveCustom) : definition
+        let resolvedDefinition: Exclude<AnimationControlsDefinition, (...args: never[]) => unknown>
+        if (typeof definition === 'function') {
+            const current: ResolvedValues = {}
+            const velocity: ResolvedValues = {}
+            node.values.forEach((value, key) => {
+                current[key] = value.get()
+                velocity[key] = value.getVelocity()
+            })
+            resolvedDefinition = definition(effectiveCustom, current, velocity)
+        } else resolvedDefinition = definition
         if (typeof resolvedDefinition === 'string' || Array.isArray(resolvedDefinition)) {
             return resolveVariantList(variantsProp, resolvedDefinition, effectiveCustom)
         }
@@ -3900,7 +3920,7 @@
             // `set` is a jump, not an animation: resolve to resting values and
             // write them straight onto the node.
             set: (definition) => {
-                const resolved = resolveAnimationControlsDefinition(definition)
+                const resolved = resolveAnimationControlsDefinition(definition, node)
                 if (!resolved) return
                 // Split the orchestration keys out before collapsing: `transition`
                 // is irrelevant to a jump, and `transitionEnd` values are applied
