@@ -150,8 +150,8 @@
     "dependencies": {
         "acorn": "^8.18.0",
         "esm-env": "^1.2.2",
-        "motion": "15.0.2",
-        "motion-dom": "15.0.2"
+        "motion": "15.0.3",
+        "motion-dom": "15.0.3"
     },
     "devDependencies": {
         "@changesets/cli": "^3.0.1",
