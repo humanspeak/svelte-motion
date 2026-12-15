@@ -56,6 +56,8 @@ Pinch is not part of `domMax`, and `motion.*` components need `pinchFeatures` as
 
 `features` can also be a function returning a promise. Until the bundle resolves, the subtree's `m` components render their `initial` state and do nothing else. When it resolves they animate in. If the loader rejects, `m` components stay as they were rendered.
 
+A motion value passed through `style` that changes while the bundle is loading keeps its new value once the bundle arrives, and it takes priority over `initial`.
+
 ```svelte
 <script>
     import { LazyMotion, domAnimation, m } from '@humanspeak/svelte-motion'

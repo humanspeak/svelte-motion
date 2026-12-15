@@ -77,6 +77,14 @@
                 <li>
                     <a
                         class="text-blue-300 hover:underline"
+                        href={resolve('/tests/lazy-motion/async-motion-value') + searchParams}
+                    >
+                        LazyMotion — a motion value changed before features load
+                    </a>
+                </li>
+                <li>
+                    <a
+                        class="text-blue-300 hover:underline"
                         href={resolve('/tests/lazy-motion/reorder-m') + searchParams}
                     >
                         LazyMotion — Reorder from the m entry (#2232)
