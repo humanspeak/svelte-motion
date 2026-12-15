@@ -211,9 +211,13 @@ describe('m without LazyMotion features', () => {
         expect(screen.getByTestId('forced').style.transform).toContain('30px')
     })
 
-    // U8. Upstream `VisualElement.ts:437-446`: a node created late resets each
-    // style MotionValue to the first-render `visualState` value.
-    it('a late node starts style MotionValues from the first render, then follows them', async () => {
+    // U8. Upstream `packages/motion-dom/src/render/VisualElement.ts` constructor
+    // @ v15.0.3 (#4160): a node created late keeps a style MotionValue that
+    // changed since the first render, and that value wins over `initial`; an
+    // unchanged one is reset to the first-render seed. Ported from upstream's
+    // `packages/framer-motion/src/motion/__tests__/lazy.test.tsx`
+    // ("Lazy feature loading with a bound motion value").
+    it('a late node keeps a style MotionValue changed before its bundle arrives', async () => {
         const features = createDeferred<typeof domMax>()
         const { component } = render(FeaturelessStyleProbe, {
             props: { wrap: 'async', loader: async () => features.promise }
@@ -229,13 +233,47 @@ describe('m without LazyMotion features', () => {
         await flushTimers()
 
         const box = screen.getByTestId('box')
-        expect(probe.getX()).toBe(0)
-        expect(box.style.transform).not.toContain('50px')
+        expect(probe.getX()).toBe(50)
+        expect(box.style.transform).toContain('50px')
 
         probe.setX(80)
         await flushTimers()
 
         expect(box.style.transform).toContain('80px')
+    })
+
+    it('a late node still starts from initial when the MotionValue has not changed', async () => {
+        const features = createDeferred<typeof domMax>()
+        const { component } = render(FeaturelessStyleProbe, {
+            props: { wrap: 'async', loader: async () => features.promise, initialX: 100 }
+        })
+        await flushTimers()
+        const probe = component as unknown as StyleProbe
+
+        features.resolve(domMax)
+        await flushTimers()
+        await flushTimers()
+        await flushTimers()
+
+        expect(probe.getX()).toBe(100)
+    })
+
+    it('a MotionValue changed before the bundle arrives wins over initial', async () => {
+        const features = createDeferred<typeof domMax>()
+        const { component } = render(FeaturelessStyleProbe, {
+            props: { wrap: 'async', loader: async () => features.promise, initialX: 100 }
+        })
+        await flushTimers()
+        const probe = component as unknown as StyleProbe
+        probe.setX(200)
+        await flushTimers()
+
+        features.resolve(domMax)
+        await flushTimers()
+        await flushTimers()
+        await flushTimers()
+
+        expect(probe.getX()).toBe(200)
     })
 
     // Upstream `VisualElement.ts:437-446` leaves `willChange` out of the
