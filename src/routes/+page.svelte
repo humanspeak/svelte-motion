@@ -93,6 +93,14 @@
                 <li>
                     <a
                         class="text-blue-300 hover:underline"
+                        href={resolve('/tests/lazy-motion/m-controls') + searchParams}
+                    >
+                        LazyMotion — useAnimationControls from the m entry
+                    </a>
+                </li>
+                <li>
+                    <a
+                        class="text-blue-300 hover:underline"
                         href={resolve('/tests/lazy-motion/featureless-m') + searchParams}
                     >
                         LazyMotion — m without features
