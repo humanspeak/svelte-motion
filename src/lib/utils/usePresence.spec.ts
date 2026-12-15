@@ -115,6 +115,31 @@ describe('utils/usePresence', () => {
             expect(screen.queryByTestId('probe')).toBeNull()
         })
 
+        it('releases the wrapper when the last pending consumer unmounts (Motion 15.0.3, #4176)', async () => {
+            // Upstream `AnimatePresence/__tests__/use-presence.test.tsx`
+            // "Releases the child when the last pending consumer unmounts"
+            // (`PresenceChild.tsx`, commit 8547b940d, #4176).
+            const { rerender } = render(PresenceHarness, { props: { present: true, count: 3 } })
+            await rerender({ present: false, count: 3 })
+            await tick()
+            expect(screen.getAllByTestId('probe')).toHaveLength(3)
+
+            // One consumer completes; two stay pending.
+            screen.getAllByTestId('probe')[0].click()
+            await tick()
+            expect(screen.getAllByTestId('probe')).toHaveLength(3)
+
+            // One pending consumer unmounts; the other still holds the wrapper.
+            await rerender({ present: false, count: 2 })
+            await tick()
+            expect(screen.getAllByTestId('probe')).toHaveLength(2)
+
+            // The last pending consumer unmounts; the wrapper leaves.
+            await rerender({ present: false, count: 1 })
+            await tick()
+            expect(screen.queryAllByTestId('probe')).toHaveLength(0)
+        })
+
         it('safeToRemove is idempotent — second call is a no-op', async () => {
             const { rerender } = render(PresenceHarness, { props: { present: true } })
             await rerender({ present: false })

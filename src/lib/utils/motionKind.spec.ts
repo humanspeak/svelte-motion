@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/svelte'
 import { flushSync, mount, unmount } from 'svelte'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+    formatLazyStrictError,
     formatLazyStrictMessage,
     LAZY_STRICT_MESSAGE,
     MOTION_KIND_PROP,
@@ -107,6 +108,12 @@ describe('strict-mode messages', () => {
         )
         expect(formatLazyStrictMessage(LAZY_STRICT_MESSAGE + REORDER_STRICT_HINT)).toContain(
             'instead. For Reorder, import it from "@humanspeak/svelte-motion/m". For more information'
+        )
+    })
+
+    it('the thrown error ends with the short link, as Motion 15.0.3', () => {
+        expect(formatLazyStrictError(LAZY_STRICT_MESSAGE)).toBe(
+            'You have rendered a `motion` component within a `LazyMotion` component. This will break tree shaking. Import and render a `m` component instead. See https://motion.dev/troubleshooting/lazy-strict-mode'
         )
     })
 })
