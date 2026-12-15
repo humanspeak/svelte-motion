@@ -1084,6 +1084,22 @@
                 <li>
                     <a
                         class="text-blue-300 hover:underline"
+                        href={resolve('/tests/drag/second-pointer') + searchParams}
+                    >
+                        Drag — a second pointer (Motion 15.0.3)
+                    </a>
+                </li>
+                <li>
+                    <a
+                        class="text-blue-300 hover:underline"
+                        href={resolve('/tests/drag/vanilla-release') + searchParams}
+                    >
+                        Drag — vanilla drag() release (Motion 15.0.3)
+                    </a>
+                </li>
+                <li>
+                    <a
+                        class="text-blue-300 hover:underline"
                         href={resolve('/tests/mobile-drawer') + searchParams}
                     >
                         Drag Close Drawer (mobile drawer)
