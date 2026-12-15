@@ -60,10 +60,24 @@ const moveIsCancelled = (
         { testId, pointerType, pointerId }
     )
 
+/**
+ * The test app's stylesheet gives `html` and `body` `overflow-y: auto
+ * !important` (`src/routes/app.css`), and motion-dom counts any ancestor with
+ * a computed `auto`/`scroll` overflow as a scroller. Override that inline so
+ * the only scroller left is the one a test page adds itself.
+ */
+const unscrollRoot = (page: Page) =>
+    page.evaluate(() => {
+        for (const el of [document.documentElement, document.body]) {
+            el.style.setProperty('overflow', 'visible', 'important')
+        }
+    })
+
 test.describe('drag/selection-scroll', () => {
     test('a mouse drag inside a scroller cancels native pointer moves', async ({ page }) => {
         await page.goto('/tests/reorder/scrollable?@isPlaywright=true')
         await page.locator('[data-testid="item-three"]').waitFor({ state: 'visible' })
+        await unscrollRoot(page)
 
         expect(await moveIsCancelled(page, 'item-three', 'mouse', 1)).toBe(true)
     })
@@ -71,6 +85,7 @@ test.describe('drag/selection-scroll', () => {
     test('a touch drag inside a scroller leaves pointer moves alone', async ({ page }) => {
         await page.goto('/tests/reorder/scrollable?@isPlaywright=true')
         await page.locator('[data-testid="item-three"]').waitFor({ state: 'visible' })
+        await unscrollRoot(page)
 
         expect(await moveIsCancelled(page, 'item-three', 'touch', 2)).toBe(false)
     })
@@ -78,6 +93,7 @@ test.describe('drag/selection-scroll', () => {
     test('a mouse drag outside a scroller leaves pointer moves alone', async ({ page }) => {
         await page.goto('/tests/drag/second-pointer?@isPlaywright=true')
         await page.getByTestId('drag-card').waitFor({ state: 'visible' })
+        await unscrollRoot(page)
 
         expect(await moveIsCancelled(page, 'drag-card', 'mouse', 1)).toBe(false)
     })
