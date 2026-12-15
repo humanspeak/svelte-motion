@@ -1,7 +1,9 @@
+import { verifyGeoSeoOutput } from '@humanspeak/docs-kit/scripts/geo-seo'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { describe, test } from 'node:test'
+import { docsConfig } from '../src/lib/docs-config.js'
 
 import { createSitemapResponse } from '@humanspeak/docs-kit/server'
 
@@ -55,5 +57,15 @@ describe('generated GEO and SEO artifacts', () => {
         for (const competitor of competitors) {
             assert.ok(xml.includes(`<loc>${ours.url}/compare/${competitor.slug}</loc>`))
         }
+    })
+})
+
+test('generated discovery files cover the published documentation', async () => {
+    await verifyGeoSeoOutput({
+        siteUrl: docsConfig.url,
+        ours,
+        competitors,
+        requireBlogMirrors: true,
+        requireExampleMirrors: true
     })
 })

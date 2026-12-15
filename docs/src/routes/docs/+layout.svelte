@@ -4,7 +4,7 @@
     import { page } from '$app/state'
     import '@fontsource-variable/inter/index.css'
     import '@fontsource-variable/jetbrains-mono/index.css'
-    import { DocsLayoutV2, PagerV2, type PagerItem } from '@humanspeak/docs-kit'
+    import { DocsLayoutV2 } from '@humanspeak/docs-kit'
     import posthog from 'posthog-js'
     import favicon from '#lib/assets/logo.svg'
     import { docsConfig } from '#lib/docs-config.js'
@@ -15,15 +15,6 @@
     const PKG_VERSION = rootPkg.version
 
     const { children, data } = $props()
-
-    // Ordered walk of the sidebar nav = the pager's collection. `№` numbering
-    // and prev/next order both come straight from `docsSections` order.
-    const pagerItems: PagerItem[] = docsSections.flatMap((section) =>
-        section.items.map((item) => ({
-            href: item.href,
-            label: `${item.title}.`
-        }))
-    )
 
     // FAQPage JSON-LD — emitted only on the /docs root so the four canonical
     // disambiguation Qs ride the highest-authority doc URL.
@@ -73,7 +64,4 @@
     sitemapManifest={sitemapManifest as Record<string, string>}
 >
     {@render children()}
-    {#snippet pager()}
-        <PagerV2 items={pagerItems} counterLabel="doc" ariaLabel="Docs pagination" />
-    {/snippet}
 </DocsLayoutV2>
