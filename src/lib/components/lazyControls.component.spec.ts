@@ -74,14 +74,13 @@ describe('useAnimationControls from the m entry', () => {
         expect(values()).toEqual([10, 10])
 
         // The override must win over the definition's own `transition`, as in
-        // upstream. `AnimationControlsDefinition` does not list `transition`,
-        // so the definition is built outside the call to skip the
-        // excess-property check.
-        const slowTarget = { x: 20, transition: { duration: 60 } }
+        // upstream.
         let settled = false
-        void controls!.start(slowTarget, { duration: 0.01 }).then(() => {
-            settled = true
-        })
+        void controls!
+            .start({ x: 20, transition: { duration: 60 } }, { duration: 0.01 })
+            .then(() => {
+                settled = true
+            })
         for (let i = 0; i < 20 && !settled; i++) await vi.advanceTimersByTimeAsync(50)
         expect(settled).toBe(true)
         expect(values()).toEqual([20, 20])

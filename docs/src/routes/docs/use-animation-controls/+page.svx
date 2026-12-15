@@ -76,6 +76,25 @@ The three commands have deliberately different relationships to time, matching u
 - **`set(definition)`** applies the values **instantly** — no animation, by design. It is the imperative "pose" primitive: `set('hidden')` then `start('visible')` is the canonical pose-then-animate pattern. If you expected motion and saw a snap, you wanted `start`.
 - **`stop()`** freezes every in-flight animation **at its current mid-flight value** and holds it there — through later re-renders — rather than jumping to the target or reverting to a previous state.
 
+### Transitions and resolvers in the definition
+
+A target can carry its own `transition`, plus a `transitionEnd` that is applied once the animation completes (and immediately with `set`). A function definition receives `custom`, the element's current values and their velocities, and returns a target or a variant label:
+
+```svelte
+<script lang="ts">
+    const controls = useAnimationControls()
+
+    // Animate x, then hide the element once it arrives.
+    const slideOut = () =>
+        controls.start({ x: 100, transition: { duration: 0.2 }, transitionEnd: { display: 'none' } })
+
+    // Read the live value: move 50px further from wherever x is now.
+    const step = () => controls.start((custom, current) => ({ x: (current.x as number) + 50 }))
+</script>
+```
+
+The second argument of `start()` overrides the definition's own `transition`.
+
 ## Wildcard and relative values
 
 Keyframe wildcards and relative strings resolve against the element's **live value** the moment the animation starts:
@@ -130,9 +149,13 @@ Each subscribed component resolves the same variant label against its own
 Returns an `AnimationControls` object:
 
 - **`start(definition, transitionOverride?)`** — animates every subscribed
-  component and returns `Promise<unknown[]>`.
+  component and returns `Promise<unknown[]>`. A definition is a target
+  (optionally with `transition` and `transitionEnd`), a variant label, a list
+  of labels, or a function `(custom, current, velocity)` returning a target or
+  a label. `transitionOverride` wins over the definition's `transition`.
 - **`set(definition)`** — synchronously sets every subscribed component to the
-  target's final values. Variant labels and `transitionEnd` values are resolved.
+  target's final values. It takes the same definitions as `start`; variant
+  labels, resolver functions and `transitionEnd` values are resolved.
 - **`stop()`** — stops active subscriber animations.
 - **`mount()`** — internal lifecycle hook called automatically by
   `useAnimationControls()`.
