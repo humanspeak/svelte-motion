@@ -8,6 +8,7 @@
     import { getLazyMotionContext } from '$lib/components/lazyMotion.context'
     import { domMax } from '$lib/features/domMax'
     import {
+        formatLazyStrictError,
         formatLazyStrictMessage,
         LAZY_STRICT_MESSAGE,
         REORDER_STRICT_HINT,
@@ -312,14 +313,14 @@
     // `<LazyMotion strict>`: a `motion` component inside defeats LazyMotion, so
     // in development it throws; the main `Reorder` (`ignoreStrict`) warns once
     // and names the `m` entry instead (Motion 14.7.1 `motion/index.tsx`
-    // `useStrictMode`, #2094). Client-only like upstream. Upstream re-checks
-    // every render; this runs once at component init, so a `strict` flip
-    // after mount is not re-checked.
+    // `useStrictMode`, #2094; thrown text @ v15.0.3, #4177). Client-only like
+    // upstream. Upstream re-checks every render; this runs once at component
+    // init, so a `strict` flip after mount is not re-checked.
     // svelte-ignore state_referenced_locally
     if (DEV && BROWSER && motionKindProp === 'motion' && lazyMotion?.strict) {
         if (ignoreStrictProp)
             warnOnce(formatLazyStrictMessage(LAZY_STRICT_MESSAGE + REORDER_STRICT_HINT))
-        else throw new Error(formatLazyStrictMessage(LAZY_STRICT_MESSAGE))
+        else throw new Error(formatLazyStrictError(LAZY_STRICT_MESSAGE))
     }
     const reducedMotionState = useReducedMotionConfig()
     // `.current` is $state-backed inside reducedMotionState; tracking it via
