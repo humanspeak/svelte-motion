@@ -310,6 +310,14 @@
                 <li>
                     <a
                         class="text-blue-300 hover:underline"
+                        href={resolve('/tests/layout/body-scroll-lock') + searchParams}
+                    >
+                        Layout — fixed-body scroll lock (Motion 15.0.3)
+                    </a>
+                </li>
+                <li>
+                    <a
+                        class="text-blue-300 hover:underline"
                         href={resolve('/tests/motion/aspect-ratio') + searchParams}
                     >
                         Aspect Ratio
@@ -1451,6 +1459,14 @@
                     >
                         layoutId + AnimatePresence — nested shared children of an exiting direct
                         child
+                    </a>
+                </li>
+                <li>
+                    <a
+                        class="text-blue-300 hover:underline"
+                        href={resolve('/tests/layout-id/exit-rerender') + searchParams}
+                    >
+                        LayoutId — exit with a re-render mid-animation (Motion 15.0.3)
                     </a>
                 </li>
                 <li>
