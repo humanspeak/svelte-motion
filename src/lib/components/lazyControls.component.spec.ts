@@ -87,7 +87,9 @@ describe('useAnimationControls from the m entry', () => {
         expect(values()).toEqual([20, 20])
 
         void controls!.start({ x: 30 }, { duration: 60 })
-        await flushTimers()
+        // `flushTimers` runs every timer, which never ends while a 60s
+        // animation keeps requesting frames; step a few frames instead.
+        await vi.advanceTimersByTimeAsync(50)
         expect(probe.isXAnimating() && probe.isYAnimating()).toBe(true)
         controls!.stop()
         expect(probe.isXAnimating() || probe.isYAnimating()).toBe(false)
