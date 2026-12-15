@@ -52,7 +52,6 @@ import {
     type ScrapeMotionValuesFromProps,
     type VisualElement
 } from 'motion-dom'
-import { ensureSVGLengthUnits } from './svg.js'
 
 /**
  * Variant labels inherited from the nearest motion ancestor.
@@ -900,7 +899,6 @@ export const createMotionVisualElement = (
     }
 
     if (isSVG) {
-        ensureSVGLengthUnits()
         return new SVGVisualElement(
             {
                 ...shared,
