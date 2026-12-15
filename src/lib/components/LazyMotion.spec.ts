@@ -168,7 +168,7 @@ describe('LazyMotion.svelte', () => {
         expect(tapActivates(screen.getByTestId('m-tap'))).toBe(false)
     })
 
-    // Upstream `motion/index.tsx` `useStrictMode` (#2094): `invariant` throws.
+    // Upstream `motion/index.tsx` `useStrictMode` @ v15.0.3 (#4177): a plain `Error`.
     it('throws when a motion component renders inside LazyMotion strict', () => {
         let error: unknown
         try {
@@ -188,6 +188,9 @@ describe('LazyMotion.svelte', () => {
         expect(
             message.split('\n')[0].endsWith('https://motion.dev/troubleshooting/lazy-strict-mode')
         ).toBe(true)
+        expect(message.split('\n')[0]).toBe(
+            'You have rendered a `motion` component within a `LazyMotion` component. This will break tree shaking. Import and render a `m` component instead. See https://motion.dev/troubleshooting/lazy-strict-mode'
+        )
     })
 
     it('m components render inside LazyMotion strict without warnings', async () => {
