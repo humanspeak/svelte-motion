@@ -58,7 +58,7 @@ Upstream `CHANGELOG.md`, `## [15.0.3] 2026-12-11`.
 
 ## Parallel waves
 
-- **Wave 0** (dispatcher): commit this folder to `feat/motion-15.0.3`. Record the SHA; lanes 001, 006 and 007 are cut from it.
+- **Wave 0** (dispatcher): commit this folder to `feat/motion-15.0.3`. Record the SHA; lanes 001, 006 and 007 are cut from it. **Wave-0 SHA: `90326021`.**
 - **Wave 1**: 001.
 - **Wave 2** (all parallel): 002, 003, 004, 005, 006, 007.
 
@@ -66,7 +66,7 @@ Upstream `CHANGELOG.md`, `## [15.0.3] 2026-12-11`.
 
 | Plan | Title | Priority | Effort | Risk | Depends on | Touches | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| [001](001-bump-motion-15-0-3.md) | Pin 15.0.3, allowlist, playTo and frameloop pins | P0 | S (+ 2 h e2e) | MED | none | `package.json`, `pnpm-lock.yaml`, `motionExportAllowlist.ts`, `timelineFixes.spec.ts`, `frameloopError.spec.ts` (new) | TODO |
+| [001](001-bump-motion-15-0-3.md) | Pin 15.0.3, allowlist, playTo and frameloop pins | P0 | S (+ 2 h e2e) | MED | none | `package.json`, `pnpm-lock.yaml`, `motionExportAllowlist.ts`, `timelineFixes.spec.ts`, `frameloopError.spec.ts` (new) | MERGED `9653fd98` (opus); unit gates reproduced, full e2e pending the batch run |
 | [002](002-late-node-keeps-changed-motion-value.md) | Late node keeps a changed motion value | P1 | M | MED | none in code (wave 2) | `_MotionContainer.svelte` (~:1408-1509), `visualElementCore.ts` (JSDoc ~:825), `featurelessM.spec.ts`, new page + e2e, `+page.svelte` link, lazy-motion docs | TODO |
 | [003](003-remove-svg-length-px-workaround.md) | Remove the SVG length `px` workaround | P1 | S | MED | 001 | `svg.ts`, `effects.ts`, `animateValue.ts`, `visualElementCore.ts` (:55, :901), their specs | TODO |
 | [004](004-m-entry-animation-controls.md) | `m` entry exports `useAnimationControls` | P2 | S | LOW | none in code (wave 2) | `m.ts`, new probe + spec, `verify-tree-shaking.mjs`, new page + e2e, `+page.svelte` link, two docs pages | TODO |
