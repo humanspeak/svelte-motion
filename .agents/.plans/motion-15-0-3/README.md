@@ -1,5 +1,7 @@
 # Motion 15.0.3 parity
 
+> **REOPENED 2026-12-15** for plan 008 (the controls definition gap that plan 004 turned up; the maintainer asked for it in this release). The note below describes plans 001–007.
+>
 > **CLOSED 2026-12-15.** All 7 plans PASS under guard (executor: opus). They are merged into `feat/motion-15.0.3` with merge commits. Nothing is pushed and no PR is open.
 >
 > Final gates on the merged tree (`ceed434e`), run by the guard:
@@ -76,6 +78,7 @@ Upstream `CHANGELOG.md`, `## [15.0.3] 2026-12-11`.
 - **Wave 0** (dispatcher): commit this folder to `feat/motion-15.0.3`. Record the SHA; lanes 001, 006 and 007 are cut from it. **Wave-0 SHA: `90326021`.**
 - **Wave 1**: 001.
 - **Wave 2** (all parallel): 002, 003, 004, 005, 006, 007.
+- **Wave 3**: 008 (lane `lane/1503-controls-def`, `../svelte-motion-1503-controls-def`, `PW_PORT` 4448, cut from `feat/motion-15.0.3` after wave 2).
 
 ## Status
 
@@ -88,6 +91,7 @@ Upstream `CHANGELOG.md`, `## [15.0.3] 2026-12-11`.
 | [005](005-small-parity-strict-presence-reorder.md) | Strict error text; presence and Reorder z-index pins | P3 | S | LOW | none in code (wave 2) | `motionKind.ts`, `_MotionContainer.svelte` (:10-13, :312-323), `LazyMotion.spec.ts`, `usePresence.spec.ts`, Reorder probe + spec | DONE (PASS) |
 | [006](006-drag-pan-pointer-pins.md) | Drag and pan pointer pins | P2 | M | LOW | 001 | two new pages, three new e2e specs, `+page.svelte` links | DONE (PASS) |
 | [007](007-layout-scroll-lock-and-shared-exit-pins.md) | Body scroll lock and shared-exit pins | P2 | M | LOW | 001 | two new pages, two new e2e specs, `+page.svelte` links | DONE (PASS) |
+| [008](008-animation-controls-definition-parity.md) | Controls accept upstream's full definition | P2 | S | LOW | 004 | `types.ts` (one block), `_MotionContainer.svelte` (one helper), new probe + spec, `lazyControls.component.spec.ts`, controls docs | TODO |
 
 Statuses: `TODO`, `IN PROGRESS`, `DONE`, `BLOCKED (reason)`. The dispatcher updates this table; lanes don't.
 
