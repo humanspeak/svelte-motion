@@ -828,8 +828,10 @@ export interface CreateMotionVisualElementOptions {
      * For a node created after its component's first render (an `m` whose
      * LazyMotion bundle arrives late). Upstream seeds every node from the
      * constant first-render `visualState` (`motion/utils/use-visual-state.ts:134-142`,
-     * `useConstant(make)`), and the VisualElement constructor resets each style
-     * MotionValue to that seed (`motion-dom` `render/VisualElement.ts:437-446`).
+     * `useConstant(make)`). The VisualElement constructor then keeps a style
+     * MotionValue that changed since the first render (it wins over `initial`)
+     * and resets an unchanged one to that seed (`motion-dom`
+     * `render/VisualElement.ts` constructor @ v15.0.3, #4160).
      * Pass the values captured at the first render to match.
      */
     latestValues?: ResolvedValues
