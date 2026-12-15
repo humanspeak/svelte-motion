@@ -1,5 +1,5 @@
 /**
- * Regression pins for timeline fixes that arrive with Motion 14.10.1. We call
+ * Regression pins for timeline fixes that arrive with a Motion bump. We call
  * motion's `animate`/`createScopedAnimate` directly, so these fixes come free
  * with the dependency bump; the tests make sure a later bump can't lose them.
  *
@@ -16,8 +16,14 @@
  *   frame lands on a repeat boundary. Upstream test:
  *   `packages/framer-motion/src/animation/timeline/__tests__/repeat-frames.test.ts`
  *   "a frame on a repeat boundary doesn't fire callbacks extra".
+ * - `4d544bcac` (15.0.3, #4175): `playTo()` stops dispatching markers at its
+ *   target when a frame overshoots it. Upstream tests:
+ *   `packages/framer-motion/src/animation/timeline/__tests__/timeline.test.ts`
+ *   "playTo() only fires markers up to its target from %f" and
+ *   "playTo() respects an earlier pause and stops at its target on resume".
  */
 import { motionValue } from 'motion'
+import { frame } from 'motion-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MotionGlobalConfig, animate, processFrame } from '../index.js'
 import { useAnimate } from './animate.svelte.js'
@@ -138,5 +144,52 @@ describe('Motion 14.10.1 timeline repeats with frames at chosen times', () => {
         )
 
         expect(callback.mock.calls).toEqual([[1], [1], [1]])
+    })
+})
+
+describe('Motion 15.0.3 timeline playTo stops at its target', () => {
+    const nextFrame = () => new Promise<void>((resolve) => frame.postRender(() => resolve()))
+    const paused = { defaultTransition: { ease: 'linear' as const }, autoplay: false }
+
+    beforeEach(() => {
+        vi.useRealTimers()
+        ;(globalThis as never as { requestAnimationFrame: unknown }).requestAnimationFrame = (
+            callback: FrameRequestCallback
+        ) => setTimeout(() => callback(performance.now()), 16) as unknown as number
+        ;(globalThis as never as { cancelAnimationFrame: unknown }).cancelAnimationFrame = (
+            id: number
+        ) => clearTimeout(id)
+    })
+
+    it.each([0.498, 0.502])('only fires markers up to its target from %f', async (start) => {
+        const tl = animate([[motionValue(0), 1, { duration: 1 }]], paused)
+        const hits: number[] = []
+        for (const time of [0.499, 0.5, 0.501]) tl.call(() => hits.push(time), time)
+        tl.seek(start)
+        tl.speed = 4
+        tl.playTo(0.5)
+        await nextFrame()
+        await nextFrame()
+        expect(hits).toEqual(start < 0.5 ? [0.499, 0.5] : [0.501, 0.5])
+        expect(tl.state).toBe('paused')
+        expect(tl.time).toBe(0.5)
+    })
+
+    it('respects an earlier pause and stops at its target on resume', async () => {
+        const tl = animate([[motionValue(0), 1, { duration: 1 }]], paused)
+        const later = vi.fn()
+        tl.addPause(0.499)
+        tl.call(later, 0.501)
+        tl.seek(0.498)
+        tl.speed = 4
+        tl.playTo(0.5)
+        await nextFrame()
+        await nextFrame()
+        expect(tl.time).toBeCloseTo(0.499, 5)
+        tl.play()
+        await nextFrame()
+        await nextFrame()
+        expect(tl.time).toBe(0.5)
+        expect(later).not.toHaveBeenCalled()
     })
 })
