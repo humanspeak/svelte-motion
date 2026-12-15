@@ -146,6 +146,9 @@ matching upstream Motion's guard against render-synchronous control calls.
 `useAnimation` is exported as an alias of `useAnimationControls`, matching
 Motion's legacy API.
 
+`useAnimationControls` is also exported from `@humanspeak/svelte-motion/m` for
+apps that render only `m` components; see [LazyMotion](/docs/lazy-motion).
+
 ## Related
 
 - [`useAnimate`](/docs/use-animate) — scoped selector-based imperative animation

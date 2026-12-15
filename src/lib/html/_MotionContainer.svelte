@@ -8,6 +8,7 @@
     import { getLazyMotionContext } from '$lib/components/lazyMotion.context'
     import { domMax } from '$lib/features/domMax'
     import {
+        formatLazyStrictError,
         formatLazyStrictMessage,
         LAZY_STRICT_MESSAGE,
         REORDER_STRICT_HINT,
@@ -312,14 +313,14 @@
     // `<LazyMotion strict>`: a `motion` component inside defeats LazyMotion, so
     // in development it throws; the main `Reorder` (`ignoreStrict`) warns once
     // and names the `m` entry instead (Motion 14.7.1 `motion/index.tsx`
-    // `useStrictMode`, #2094). Client-only like upstream. Upstream re-checks
-    // every render; this runs once at component init, so a `strict` flip
-    // after mount is not re-checked.
+    // `useStrictMode`, #2094; thrown text @ v15.0.3, #4177). Client-only like
+    // upstream. Upstream re-checks every render; this runs once at component
+    // init, so a `strict` flip after mount is not re-checked.
     // svelte-ignore state_referenced_locally
     if (DEV && BROWSER && motionKindProp === 'motion' && lazyMotion?.strict) {
         if (ignoreStrictProp)
             warnOnce(formatLazyStrictMessage(LAZY_STRICT_MESSAGE + REORDER_STRICT_HINT))
-        else throw new Error(formatLazyStrictMessage(LAZY_STRICT_MESSAGE))
+        else throw new Error(formatLazyStrictError(LAZY_STRICT_MESSAGE))
     }
     const reducedMotionState = useReducedMotionConfig()
     // `.current` is $state-backed inside reducedMotionState; tracking it via
@@ -1408,8 +1409,10 @@
      * @param late Whether the component rendered before its features arrived.
      *   A late node gets `manuallyAnimateOnMount = true`, so it animates in
      *   from `initial` (upstream `use-visual-element.ts:84-86`). It is seeded
-     *   from the first-render snapshot, and its style MotionValues are reset to
-     *   it, as upstream (`motion-dom` `render/VisualElement.ts:437-446`).
+     *   from the first-render snapshot. A style MotionValue that changed since
+     *   the first render keeps its value, which wins over `initial`; an
+     *   unchanged one is reset to the seed, as upstream (`motion-dom`
+     *   `render/VisualElement.ts` constructor @ v15.0.3, #4160).
      * @returns Nothing.
      */
     const createNodes = (late: boolean) => {
@@ -1489,19 +1492,26 @@
         // commit must run its initial animation.
         if (late) node.manuallyAnimateOnMount = true
         // The node is created without `style` (see above), so motion-dom's own
-        // constructor reset never sees the style MotionValues. Mirror it here
-        // (`render/VisualElement.ts:437-446`): each style MotionValue goes back
-        // to its first-render value, and the first `node.update()` then binds it
-        // and writes that value into `latestValues`. A `set()` made while the
-        // `m` was featureless is lost, as upstream. `willChange` is left out,
-        // as upstream does (`const { willChange, ...initialMotionValues }`).
+        // constructor loop never sees the style MotionValues. Mirror it here
+        // (`render/VisualElement.ts` constructor @ v15.0.3, #4160): a style
+        // MotionValue that changed since the first render (compared with its
+        // first-render value, upstream's `visualState.motionValues`) is kept
+        // and written into `latestValues`, so it wins over `initial`. An
+        // unchanged one is reset to the seed (`initial`, or its first-render
+        // value), and the first `node.update()` then binds it. `baseTarget` is
+        // left alone, as upstream copies it before this loop. `willChange` is
+        // left out, as upstream does (`const { willChange, ...initialMotionValues }`).
         if (lateSeed) {
             const style = untrack(() => styleProp)
             if (style && typeof style === 'object') {
                 for (const [key, value] of Object.entries(style)) {
                     if (key === 'willChange') continue
                     const first = lateSeed[key]
-                    if (first !== undefined && isMotionValue(value)) value.set(first)
+                    if (first === undefined || !isMotionValue(value)) continue
+                    const current = value.get() as AnyResolvedKeyframe
+                    // Changed since the first render: keep it (#4160).
+                    if (current !== featurelessStyleValues?.[key]) node.latestValues[key] = current
+                    else value.set(first)
                 }
             }
         }
