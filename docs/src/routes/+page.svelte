@@ -45,18 +45,17 @@
     // `+page.server.ts` (cached for ~1 hour at the edge and in memory).
     // Renderer / hook / tag counts come from library exports directly,
     // so those stay live automatically.
+    const dependencyCount = $derived(String(packageStats.dependencyCount ?? '—'))
     const PKG_NAME = $derived(packageStats.name)
     const PKG_VERSION = $derived(packageStats.version)
-    const TARBALL_KB = $derived(
+    const TARBALL_KIB = $derived(
         packageStats.tarballBytes !== null
             ? Math.round(packageStats.tarballBytes / 102.4) / 10
             : null
     )
 
-    // Counts are static facts about the library surface area. They change
-    // rarely; cheap to keep them inline rather than re-deriving at runtime.
-    const TAG_COUNT = 170 // motion.<tag> proxies (HTML + SVG)
-    const HOOK_COUNT = 16 // useAnimate, useScroll, useSpring, useTransform, ...
+    const TAG_COUNT = $derived(data.tagCount)
+    const HOOK_COUNT = $derived(data.hookCount)
     const GESTURE_COUNT = 5 // hover, tap, drag, focus, in-view
 
     interface StatItem {
@@ -77,18 +76,18 @@
         },
         {
             k: 'tarball',
-            v: TARBALL_KB !== null ? String(TARBALL_KB) : '—',
-            sup: TARBALL_KB !== null ? 'kB' : undefined,
+            v: TARBALL_KIB !== null ? String(TARBALL_KIB) : '—',
+            sup: TARBALL_KIB !== null ? 'KiB' : undefined,
             n: 'packed (npm gz)'
         },
-        { k: 'runtime deps', v: '2', n: 'motion · motion-dom' },
+        { k: 'runtime deps', v: dependencyCount, n: 'direct npm dependencies' },
         { k: 'licence', v: 'MIT', n: 'on GitHub' }
     ])
 
     const features = [
         {
             title: 'Drop-in motion.<tag>',
-            body: `${TAG_COUNT} proxy components covering every HTML and SVG element. Add initial, animate, and transition props to any tag.`
+            body: 'Add initial, animate, and transition props to supported HTML and SVG elements.'
         },
         {
             title: 'AnimatePresence',
@@ -397,9 +396,9 @@
                 <div><span class="k">version</span> · <span class="v">{PKG_VERSION}</span></div>
                 <div>
                     <span class="k">tarball</span> ·
-                    <span class="v">{TARBALL_KB !== null ? `${TARBALL_KB} kB gz` : '—'}</span>
+                    <span class="v">{TARBALL_KIB !== null ? `${TARBALL_KIB} KiB gz` : '—'}</span>
                 </div>
-                <div><span class="k">deps</span> · <span class="v">2</span></div>
+                <div><span class="k">deps</span> · <span class="v">{dependencyCount}</span></div>
                 <div><span class="k">licence</span> · <span class="v">MIT</span></div>
                 <hr />
                 <div><span class="k">motion tags</span> · <span class="v">{TAG_COUNT}</span></div>
@@ -733,7 +732,7 @@
                             Compact map. Project blurb, feature list, type catalogue, doc URLs. Drop
                             into any agent for ground-truth lookup.
                         </p>
-                        <div class="ai-cell-foot">~3 kB · open ↗</div>
+                        <div class="ai-cell-foot">Open documentation index ↗</div>
                     </a>
                     <a
                         class="ai-cell"
@@ -750,7 +749,7 @@
                             Full reference. Every prop, hook, variant pattern, drag option, exit
                             mode — with code snippets. Optimised for LLM context windows.
                         </p>
-                        <div class="ai-cell-foot">~16 kB · open ↗</div>
+                        <div class="ai-cell-foot">Open full documentation ↗</div>
                     </a>
                     <a
                         class="ai-cell"
@@ -767,7 +766,7 @@
                             Every doc page mirrored as raw markdown. Append <code>.md</code> to any doc
                             URL to fetch the source the chatbot can quote verbatim.
                         </p>
-                        <div class="ai-cell-foot">36 docs · open ↗</div>
+                        <div class="ai-cell-foot">Open Markdown mirror ↗</div>
                     </a>
                 </div>
                 <div class="ai-prompt">
