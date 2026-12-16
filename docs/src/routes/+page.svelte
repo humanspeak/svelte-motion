@@ -87,7 +87,7 @@
     const features = [
         {
             title: 'Drop-in motion.<tag>',
-            body: `${TAG_COUNT} proxy components covering every HTML and SVG element. Add initial, animate, and transition props to any tag.`
+            body: 'Add initial, animate, and transition props to supported HTML and SVG elements.'
         },
         {
             title: 'AnimatePresence',
