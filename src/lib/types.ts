@@ -50,7 +50,15 @@ import type { Snippet } from 'svelte'
  */
 export type VariantTarget = DOMKeyframesDefinition & { transition?: AnimationOptions }
 
-export type Variant = VariantTarget | ((custom: unknown) => VariantTarget) | undefined
+export type Variant =
+    | VariantTarget
+    | ((
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any -- as upstream's `TargetResolver`
+          custom: any,
+          current: ResolvedValues,
+          velocity: ResolvedValues
+      ) => VariantTarget)
+    | undefined
 
 /**
  * Variants define named animation states that can be referenced by string keys.
@@ -126,11 +134,34 @@ export type MotionInitial =
  * ```
  */
 /**
+ * A target for animation controls: keyframes that may carry their own
+ * `transition` and a `transitionEnd` applied once the animation completes.
+ *
+ * Mirrors Motion's `TargetAndTransition` (`motion-dom/src/node/types.ts`
+ * @ v15.0.3).
+ *
+ * @example
+ * ```ts
+ * const target: AnimationControlsTarget = {
+ *     x: 100,
+ *     transition: { duration: 0.2 },
+ *     transitionEnd: { display: 'none' }
+ * }
+ * ```
+ */
+export type AnimationControlsTarget = DOMKeyframesDefinition & {
+    transition?: AnimationOptions
+    transitionEnd?: DOMKeyframesDefinition
+}
+
+/**
  * Definition accepted by legacy animation controls.
  *
- * Mirrors Motion's `AnimationDefinition`: a keyframes object, a variant
- * label, an ordered list of variant labels, or a resolver function that
- * receives `custom` data.
+ * Mirrors Motion's `AnimationDefinition` (`motion-dom/src/node/types.ts`
+ * @ v15.0.3): a target, a variant label, an ordered list of variant labels,
+ * or a resolver function. A target may carry `transition` and
+ * `transitionEnd`. A resolver receives `custom`, the element's current
+ * values and their velocities, and returns a target or a variant label.
  *
  * @example
  * ```ts
@@ -138,13 +169,20 @@ export type MotionInitial =
  * controls.start(['visible', 'active'])
  * controls.start({ opacity: 1, x: 0 })
  * controls.start((custom) => ({ x: custom * 100 }))
+ * controls.start({ x: 100, transition: { duration: 0.2 }, transitionEnd: { display: 'none' } })
+ * controls.start((custom, current) => ({ x: (current.x as number) + custom }))
  * ```
  */
 export type AnimationControlsDefinition =
-    | DOMKeyframesDefinition
+    | AnimationControlsTarget
     | string
     | string[]
-    | ((custom: unknown) => DOMKeyframesDefinition | string)
+    | ((
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any -- as upstream's `TargetResolver`
+          custom: any,
+          current: ResolvedValues,
+          velocity: ResolvedValues
+      ) => AnimationControlsTarget | string)
 
 /**
  * Internal subscriber shape used by {@link AnimationControls}.

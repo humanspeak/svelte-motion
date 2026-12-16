@@ -147,6 +147,16 @@ describe('utils/effects - svgEffect routing (Motion 13.5.1)', () => {
         expect(rect.getAttribute('x')).toBe('5px')
         stop()
     })
+    // Motion 15.0.3 gives cx/cy/r/rx/ry a px unit as styles only
+    // (`effects/style/index.ts` `styleValue` @ v15.0.3, #4159). As
+    // attributes they stay unitless.
+    it('writes attrCx as a unitless cx attribute', () => {
+        const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle')
+        const stop = svgEffect(circle, { attrCx: motionValue(5) })
+        flushFrames()
+        expect(circle.getAttribute('cx')).toBe('5')
+        stop()
+    })
     it('writes cx, cy, r, rx and ry as px styles, which Firefox applies', () => {
         // Motion 15 writes these unitless (`style.cx = "60"`); Firefox and
         // jsdom drop that, Chromium accepts it.

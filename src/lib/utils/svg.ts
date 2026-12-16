@@ -5,8 +5,6 @@ import {
     getSVGRender,
     isMotionValue,
     isSVGStyle,
-    numberValueTypes,
-    px,
     transformProps,
     type MotionValue
 } from 'motion-dom'
@@ -34,57 +32,28 @@ export const SVG_CSS_STYLE_PROPERTIES = new Set([
 ])
 
 /**
- * SVG lengths that are CSS properties, so Motion 15 writes them as inline
- * styles, but that have no unit in motion-dom's `numberValueTypes`.
+ * SVG lengths that are CSS properties. Mirrors `svgLength` in motion-dom's
+ * style writer (`effects/style/index.ts` @ v15.0.3, #4159).
  */
-export const SVG_LENGTH_STYLE_KEYS = ['cx', 'cy', 'r', 'rx', 'ry'] as const
+const svgLength = /^(c[xy]|r[xy]?)$/
 
 /**
- * Whether `key` is one of {@link SVG_LENGTH_STYLE_KEYS}.
+ * An SVG value as our style slot must serialise it. Motion 15.0.3 writes a
+ * numeric `cx`, `cy`, `r`, `rx` or `ry` style in `px` (`styleValue`,
+ * `effects/style/index.ts` @ v15.0.3, #4159), because Firefox drops a
+ * unitless length. The slot re-serialises those values itself, so it applies
+ * the same rule. Every other key, and any non-number, is returned unchanged.
  *
- * @param {string} key The latest-value key.
- * @returns {boolean} True for `cx`, `cy`, `r`, `rx` and `ry`.
- */
-const isSVGLengthStyleKey = (key: string): boolean =>
-    (SVG_LENGTH_STYLE_KEYS as readonly string[]).includes(key)
-
-/**
- * Gives `cx`, `cy`, `r`, `rx` and `ry` a `px` unit in motion-dom's
- * `numberValueTypes`, the table every SVG writer reads its default unit from.
- *
- * Local fix for an upstream bug (Motion 15.0.0–15.0.2,
- * https://github.com/motiondivision/motion/issues/4159): Motion 15 writes
- * these as unitless inline styles (`style.cx = "60"`), which Chromium accepts
- * and Firefox drops. Every public SVG writer installs it: the SVG
- * VisualElement, and `svgEffect`, `animate` and `createScopedAnimate` through
- * {@link withSVGLengthUnits}. Idempotent, and it never replaces a type
- * upstream defines, so it becomes a no-op once Motion maps these keys itself.
- *
- * @returns {void}
+ * @param key - The latest-value key.
+ * @param value - Its latest value.
+ * @returns `value` in `px` for a numeric SVG length, otherwise `value`.
  * @example
- * ensureSVGLengthUnits()
- * numberValueTypes.cx // px
+ * svgLengthStyleValue('cx', 60) // '60px'
+ * svgLengthStyleValue('cx', '50%') // '50%'
+ * svgLengthStyleValue('opacity', 0.5) // 0.5
  */
-export const ensureSVGLengthUnits = (): void => {
-    for (const key of SVG_LENGTH_STYLE_KEYS) numberValueTypes[key] ??= px
-}
-
-/**
- * Install the SVG length units ({@link ensureSVGLengthUnits}) as `writer`'s
- * module loads, and hand `writer` back unchanged, so the re-exported function
- * keeps upstream's identity and statics. The install is part of the export's
- * initializer, so it survives tree-shaking wherever the export is used (the
- * package declares only CSS as having side effects).
- *
- * @param {T} writer A motion-dom function that writes SVG values.
- * @returns {T} The same function.
- * @example
- * export const animate = withSVGLengthUnits(animateCore)
- */
-export const withSVGLengthUnits = <T>(writer: T): T => {
-    ensureSVGLengthUnits()
-    return writer
-}
+export const svgLengthStyleValue = (key: string, value: unknown): unknown =>
+    typeof value === 'number' && svgLength.test(key) ? `${value}px` : value
 
 /**
  * Whether Motion 15 writes `key` to an SVG element as an inline STYLE rather
@@ -265,12 +234,7 @@ export const buildSVGFirstRenderProps = (
     const attrs: Record<string, string> = {}
     for (const [name, value] of Object.entries(visual.attrs)) {
         if (value === null || value === undefined) continue
-        const latest = latestValues[name]
-        // An attribute takes a unitless length. Write it as upstream does,
-        // whether or not `ensureSVGLengthUnits` has run, so the client's
-        // first render matches the server's.
-        attrs[camelCaseAttributes.has(name) ? name : camelToDash(name)] =
-            isSVGLengthStyleKey(name) && typeof latest === 'number' ? String(latest) : String(value)
+        attrs[camelCaseAttributes.has(name) ? name : camelToDash(name)] = String(value)
     }
 
     // `buildVisualProps`'s style inherits a `setProperty` from its prototype;

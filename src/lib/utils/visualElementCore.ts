@@ -52,7 +52,6 @@ import {
     type ScrapeMotionValuesFromProps,
     type VisualElement
 } from 'motion-dom'
-import { ensureSVGLengthUnits } from './svg.js'
 
 /**
  * Variant labels inherited from the nearest motion ancestor.
@@ -668,6 +667,15 @@ export interface MakeLatestValuesOptions {
      * a MotionValue-driven opacity, as upstream does via the scrape.
      */
     hasStyleOpacityMotionValue?: boolean
+    /**
+     * Optional output map populated with the first-render values of any
+     * MotionValues scraped from `props` (for example SVG attribute
+     * MotionValues). Mirrors upstream's `rendered` parameter in
+     * `use-visual-state.ts` (`makeLatestValues` @ v15.0.3, #4160), so a node
+     * created later can tell which bound MotionValues changed before features
+     * loaded.
+     */
+    renderedMotionValues?: ResolvedValues
 }
 
 /**
@@ -718,7 +726,9 @@ export const makeLatestValues = (
     const motionValues = scrapeMotionValues(props, {})
     const opacityIsMotionValue = !!motionValues.opacity || !!options.hasStyleOpacityMotionValue
     for (const key of Object.keys(motionValues)) {
-        values[key] = resolveMotionValue(motionValues[key])
+        const resolved = resolveMotionValue(motionValues[key])
+        values[key] = resolved
+        if (options.renderedMotionValues) options.renderedMotionValues[key] = resolved
     }
 
     let { initial, animate } = props as { initial?: unknown; animate?: unknown }
@@ -828,11 +838,21 @@ export interface CreateMotionVisualElementOptions {
      * For a node created after its component's first render (an `m` whose
      * LazyMotion bundle arrives late). Upstream seeds every node from the
      * constant first-render `visualState` (`motion/utils/use-visual-state.ts:134-142`,
-     * `useConstant(make)`), and the VisualElement constructor resets each style
-     * MotionValue to that seed (`motion-dom` `render/VisualElement.ts:437-446`).
+     * `useConstant(make)`). The VisualElement constructor then keeps a style
+     * MotionValue that changed since the first render (it wins over `initial`)
+     * and resets an unchanged one to that seed (`motion-dom`
+     * `render/VisualElement.ts` constructor @ v15.0.3, #4160).
      * Pass the values captured at the first render to match.
      */
     latestValues?: ResolvedValues
+    /**
+     * First-render values of MotionValues scraped from `props` when
+     * `latestValues` was captured (upstream `visualState.motionValues`
+     * @ v15.0.3, #4160). Forwarded to the VisualElement constructor so a late
+     * node keeps any scraped MotionValue (such as an SVG attribute) that
+     * changed before features loaded.
+     */
+    motionValues?: ResolvedValues
     /**
      * Forwarded to {@link makeLatestValues}: whether `style.opacity` is a
      * MotionValue (`props` is passed without `style` at creation).
@@ -877,6 +897,7 @@ export const createMotionVisualElement = (
         context = {},
         seedLatestValues = true,
         latestValues: seed,
+        motionValues,
         hasStyleOpacityMotionValue
     } = options
 
@@ -898,12 +919,12 @@ export const createMotionVisualElement = (
     }
 
     if (isSVG) {
-        ensureSVGLengthUnits()
         return new SVGVisualElement(
             {
                 ...shared,
                 visualState: {
                     latestValues,
+                    ...(motionValues ? { motionValues } : {}),
                     renderState: createRenderState(true)
                 }
             },
@@ -916,6 +937,7 @@ export const createMotionVisualElement = (
             ...shared,
             visualState: {
                 latestValues,
+                ...(motionValues ? { motionValues } : {}),
                 renderState: createRenderState(false)
             }
         },

@@ -10,9 +10,11 @@
         width?: string
         /** A raw value for the forced transform key `x` on the second box. */
         rawX?: number
+        /** An `initial` x for the first box. */
+        initialX?: number
     }
 
-    let { wrap, loader, width = '10px', rawX = 10 }: Props = $props()
+    let { wrap, loader, width = '10px', rawX = 10, initialX }: Props = $props()
 
     const x = useMotionValue(0)
     /** Sets the box's style MotionValue `x`. */
@@ -28,7 +30,11 @@
 </script>
 
 {#snippet boxes()}
-    <m.div data-testid="box" style={{ x, width }} />
+    <m.div
+        data-testid="box"
+        initial={initialX === undefined ? undefined : { x: initialX }}
+        style={{ x, width }}
+    />
     <m.div data-testid="forced" style={{ x: rawX }} />
     <m.div data-testid="will-change" style={{ willChange }} />
 {/snippet}

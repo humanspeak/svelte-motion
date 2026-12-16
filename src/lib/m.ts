@@ -69,3 +69,26 @@ export const Reorder: {
     Group: /* @__PURE__ */ withMotionKind(Group, { [MOTION_KIND_PROP]: 'm' }),
     Item
 } as const
+
+/**
+ * Imperative controls for `m` components, as Motion's `motion/react-m`
+ * exports them (Motion 15.0.3 `framer-motion/src/m.ts`). The same hook as the
+ * main entry's `useAnimationControls`: an `m` component subscribes once its
+ * `<LazyMotion>` bundle has loaded. Until then `controls.set()` does nothing
+ * and `controls.start()` resolves with an empty list.
+ *
+ * @example
+ * ```svelte
+ * <script>
+ *     import { LazyMotion, domAnimation } from '@humanspeak/svelte-motion'
+ *     import { m, useAnimationControls } from '@humanspeak/svelte-motion/m'
+ *     const controls = useAnimationControls()
+ * </script>
+ *
+ * <LazyMotion features={domAnimation}>
+ *     <button onclick={() => controls.start({ opacity: 1 })}>Show</button>
+ *     <m.div initial={{ opacity: 0.25 }} animate={controls} />
+ * </LazyMotion>
+ * ```
+ */
+export { useAnimationControls } from '$lib/utils/animationControls.svelte'

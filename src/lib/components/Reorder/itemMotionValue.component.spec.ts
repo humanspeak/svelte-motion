@@ -40,4 +40,28 @@ describe('Reorder.Item MotionValue reuse', () => {
         await vi.advanceTimersByTimeAsync(500)
         expect(item.style.zIndex).toBe('unset')
     })
+
+    it('stays raised until both x and y return to zero', async () => {
+        // Upstream "raises an item until both supplied motion values return
+        // to zero" (`Reorder/__tests__/index.test.tsx` @ v15.0.3).
+        const x = motionValue(0)
+        const y = motionValue(0)
+        render(ItemMotionValueProbe, { props: { x, y } })
+        const item = await screen.findByTestId('probe-item')
+        await vi.advanceTimersByTimeAsync(1000)
+        expect(item.style.zIndex).toBe('unset')
+
+        x.set(-5)
+        await vi.advanceTimersByTimeAsync(500)
+        expect(item.style.zIndex).toBe('1')
+
+        y.set(8)
+        x.set(0)
+        await vi.advanceTimersByTimeAsync(500)
+        expect(item.style.zIndex).toBe('1')
+
+        y.set(0)
+        await vi.advanceTimersByTimeAsync(500)
+        expect(item.style.zIndex).toBe('unset')
+    })
 })

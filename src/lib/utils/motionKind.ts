@@ -96,6 +96,17 @@ export function formatLazyStrictMessage(message: string): string {
     return `${message}. For more information and steps for solving, visit https://motion.dev/troubleshooting/lazy-strict-mode`
 }
 
+/**
+ * The message of the error thrown for a `motion` component inside
+ * `<LazyMotion strict>` (`motion/index.tsx` `useStrictMode` @ v15.0.3, #4177).
+ * Upstream throws a plain `Error` here, so the link has its own short form.
+ *
+ * @param message - The strict-mode message.
+ * @returns The message with the short troubleshooting link appended.
+ */
+export const formatLazyStrictError = (message: string): string =>
+    `${message}. See https://motion.dev/troubleshooting/lazy-strict-mode`
+
 const warned = new Set<string>()
 
 /**

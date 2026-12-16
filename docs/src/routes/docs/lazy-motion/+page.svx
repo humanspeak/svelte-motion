@@ -56,6 +56,8 @@ Pinch is not part of `domMax`, and `motion.*` components need `pinchFeatures` as
 
 `features` can also be a function returning a promise. Until the bundle resolves, the subtree's `m` components render their `initial` state and do nothing else. When it resolves they animate in. If the loader rejects, `m` components stay as they were rendered.
 
+A motion value passed through `style` that changes while the bundle is loading keeps its new value once the bundle arrives, and it takes priority over `initial`.
+
 ```svelte
 <script>
     import { LazyMotion, domAnimation, m } from '@humanspeak/svelte-motion'
@@ -110,7 +112,26 @@ The main `Reorder` renders `motion` components too, but you render `Reorder`, no
 </LazyMotion>
 ```
 
-The `@humanspeak/svelte-motion/m` entry also exports `m`.
+The `@humanspeak/svelte-motion/m` entry also exports `m` and `useAnimationControls`
+(as Motion 15.0.3's `motion/react-m` does), so an app that renders only `m`
+components can drive them with controls without importing from the main entry.
+The controls reach an `m` component once its `LazyMotion` bundle has loaded;
+until then `controls.set()` does nothing and `controls.start()` resolves with
+an empty list.
+
+```svelte
+<script>
+    import { LazyMotion, domAnimation } from '@humanspeak/svelte-motion'
+    import { m, useAnimationControls } from '@humanspeak/svelte-motion/m'
+
+    const controls = useAnimationControls()
+</script>
+
+<LazyMotion features={domAnimation}>
+    <button onclick={() => controls.start({ opacity: 1 }, { duration: 0.1 })}>Show</button>
+    <m.div initial={{ opacity: 0.25 }} animate={controls} />
+</LazyMotion>
+```
 
 ## Related
 

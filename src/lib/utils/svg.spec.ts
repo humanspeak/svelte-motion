@@ -5,14 +5,14 @@ import { camelCaseAttributes, camelToDash, motionValue } from 'motion-dom'
 import { describe, expect, it } from 'vitest'
 import {
     buildSVGFirstRenderProps,
-    ensureSVGLengthUnits,
     extractSVGMotionValueAttributes,
     isSVGMotionValueAttribute,
     isSVGStyleKey,
     resolveSVGAttrKey,
     resolveSVGTagName,
     SVG_TAG_CASING,
-    SVG_TAGS
+    SVG_TAGS,
+    svgLengthStyleValue
 } from './svg'
 
 describe('resolveSVGTagName', () => {
@@ -308,17 +308,21 @@ const renderTag = (
 }
 
 describe('buildSVGFirstRenderProps', () => {
-    it('keeps SVG lengths unitless as attributes once their px style unit is installed', () => {
-        // The SVG VisualElement installs px units for cx/cy/r/rx/ry (for
-        // Firefox, which drops a unitless length in CSS) before the client's
-        // first render. The attributes must still match the server's, which
-        // writes upstream's unitless `cx="100"`.
-        ensureSVGLengthUnits()
+    it('writes SVG lengths as unitless attributes, as upstream', () => {
         const { attrs } = buildSVGFirstRenderProps(
             { cx: 100, cy: 50, r: 5, rx: 6, ry: 7 },
             'ellipse'
         )
         expect(attrs).toMatchObject({ cx: '100', cy: '50', r: '5', rx: '6', ry: '7' })
+    })
+
+    it('gives a numeric SVG length style a px unit, as Motion 15.0.3 does', () => {
+        for (const key of ['cx', 'cy', 'r', 'rx', 'ry']) {
+            expect(svgLengthStyleValue(key, 60)).toBe('60px')
+        }
+        expect(svgLengthStyleValue('cx', '50%')).toBe('50%')
+        expect(svgLengthStyleValue('opacity', 0.5)).toBe(0.5)
+        expect(svgLengthStyleValue('x', 8)).toBe(8)
     })
 
     describe('upstream SSR goldens (framer-motion ssr.test.tsx "correctly renders SVG" @ v15.0.0)', () => {

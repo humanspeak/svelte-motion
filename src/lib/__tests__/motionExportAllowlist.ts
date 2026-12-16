@@ -176,6 +176,7 @@ export const MOTION_EXPORTS_NOT_REEXPORTED: ReadonlySet<string> = new Set<string
     'calcGeneratorDuration',
     'colorProperties',
     'createGeneratorEasing',
+    'createKeyframes',
     'getAnimationMap',
     'getDefaultTransition',
     'getFinalKeyframe',
@@ -331,6 +332,7 @@ export const MOTION_EXPORTS_NOT_REEXPORTED: ReadonlySet<string> = new Set<string
 
     // [c] Colour, mix, array and number utilities not yet re-exported
     'addUniqueItem',
+    'createNumberMixer',
     'getMixer',
     'hslaToRgba',
     'memo',

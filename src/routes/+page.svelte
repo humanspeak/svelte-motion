@@ -77,6 +77,14 @@
                 <li>
                     <a
                         class="text-blue-300 hover:underline"
+                        href={resolve('/tests/lazy-motion/async-motion-value') + searchParams}
+                    >
+                        LazyMotion — a motion value changed before features load
+                    </a>
+                </li>
+                <li>
+                    <a
+                        class="text-blue-300 hover:underline"
                         href={resolve('/tests/lazy-motion/reorder-m') + searchParams}
                     >
                         LazyMotion — Reorder from the m entry (#2232)
@@ -88,6 +96,14 @@
                         href={resolve('/tests/lazy-motion/reorder-strict') + searchParams}
                     >
                         LazyMotion — main Reorder in strict mode (#2094)
+                    </a>
+                </li>
+                <li>
+                    <a
+                        class="text-blue-300 hover:underline"
+                        href={resolve('/tests/lazy-motion/m-controls') + searchParams}
+                    >
+                        LazyMotion — useAnimationControls from the m entry
                     </a>
                 </li>
                 <li>
@@ -289,6 +305,14 @@
                         href={resolve('/tests/layout/measure-state') + searchParams}
                     >
                         onLayoutMeasure writing $state
+                    </a>
+                </li>
+                <li>
+                    <a
+                        class="text-blue-300 hover:underline"
+                        href={resolve('/tests/layout/body-scroll-lock') + searchParams}
+                    >
+                        Layout — fixed-body scroll lock (Motion 15.0.3)
                     </a>
                 </li>
                 <li>
@@ -1068,6 +1092,22 @@
                 <li>
                     <a
                         class="text-blue-300 hover:underline"
+                        href={resolve('/tests/drag/second-pointer') + searchParams}
+                    >
+                        Drag — a second pointer (Motion 15.0.3)
+                    </a>
+                </li>
+                <li>
+                    <a
+                        class="text-blue-300 hover:underline"
+                        href={resolve('/tests/drag/vanilla-release') + searchParams}
+                    >
+                        Drag — vanilla drag() release (Motion 15.0.3)
+                    </a>
+                </li>
+                <li>
+                    <a
+                        class="text-blue-300 hover:underline"
                         href={resolve('/tests/mobile-drawer') + searchParams}
                     >
                         Drag Close Drawer (mobile drawer)
@@ -1424,6 +1464,14 @@
                 <li>
                     <a
                         class="text-blue-300 hover:underline"
+                        href={resolve('/tests/layout-id/exit-rerender') + searchParams}
+                    >
+                        LayoutId — exit with a re-render mid-animation (Motion 15.0.3)
+                    </a>
+                </li>
+                <li>
+                    <a
+                        class="text-blue-300 hover:underline"
                         href={resolve('/tests/layout/default-transition') + searchParams}
                     >
                         Default layout transition (0.45 s, upstream parity)
@@ -1623,6 +1671,14 @@
                         href={resolve('/tests/animation-controls') + searchParams}
                     >
                         useAnimationControls
+                    </a>
+                </li>
+                <li>
+                    <a
+                        class="text-blue-300 hover:underline"
+                        href={resolve('/tests/motion/controls-definition') + searchParams}
+                    >
+                        useAnimationControls — full definition &amp; dynamic variants
                     </a>
                 </li>
                 <li>

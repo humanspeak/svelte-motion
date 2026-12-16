@@ -8,6 +8,7 @@
     import { getLazyMotionContext } from '$lib/components/lazyMotion.context'
     import { domMax } from '$lib/features/domMax'
     import {
+        formatLazyStrictError,
         formatLazyStrictMessage,
         LAZY_STRICT_MESSAGE,
         REORDER_STRICT_HINT,
@@ -46,6 +47,7 @@
         type MotionNodeOptions,
         type PointerEventOptions,
         type PresenceContextProps,
+        type ResolvedValues,
         type TargetAndTransition,
         type Transition
     } from 'motion-dom'
@@ -138,7 +140,8 @@
         isSVGTag,
         resolveSVGTagName,
         SVG_CSS_STYLE_PROPERTIES,
-        SVG_NAMESPACE
+        SVG_NAMESPACE,
+        svgLengthStyleValue
     } from '$lib/utils/svg'
     import {
         completeOptimizedAppearHandoff,
@@ -312,14 +315,14 @@
     // `<LazyMotion strict>`: a `motion` component inside defeats LazyMotion, so
     // in development it throws; the main `Reorder` (`ignoreStrict`) warns once
     // and names the `m` entry instead (Motion 14.7.1 `motion/index.tsx`
-    // `useStrictMode`, #2094). Client-only like upstream. Upstream re-checks
-    // every render; this runs once at component init, so a `strict` flip
-    // after mount is not re-checked.
+    // `useStrictMode`, #2094; thrown text @ v15.0.3, #4177). Client-only like
+    // upstream. Upstream re-checks every render; this runs once at component
+    // init, so a `strict` flip after mount is not re-checked.
     // svelte-ignore state_referenced_locally
     if (DEV && BROWSER && motionKindProp === 'motion' && lazyMotion?.strict) {
         if (ignoreStrictProp)
             warnOnce(formatLazyStrictMessage(LAZY_STRICT_MESSAGE + REORDER_STRICT_HINT))
-        else throw new Error(formatLazyStrictMessage(LAZY_STRICT_MESSAGE))
+        else throw new Error(formatLazyStrictError(LAZY_STRICT_MESSAGE))
     }
     const reducedMotionState = useReducedMotionConfig()
     // `.current` is $state-backed inside reducedMotionState; tracking it via
@@ -1359,6 +1362,8 @@
     // render reads it instead of re-deriving every pass, and a late node is
     // seeded from it together with `featurelessStyleValues`. No style keys:
     // `buildMotionNodeProps(false)` omits `style` (plan 016, Design 4).
+    const featurelessScrapedMotionValues: ResolvedValues | undefined =
+        typeof window !== 'undefined' && startedFeatureless ? {} : undefined
     const featurelessLatestValues =
         typeof window !== 'undefined' && startedFeatureless
             ? untrack(() =>
@@ -1369,7 +1374,10 @@
                       isSVGTag(String(tag))
                           ? scrapeSVGMotionValuesFromProps
                           : scrapeHTMLMotionValuesFromProps,
-                      { hasStyleOpacityMotionValue: hasStyleOpacityMotionValue() }
+                      {
+                          hasStyleOpacityMotionValue: hasStyleOpacityMotionValue(),
+                          renderedMotionValues: featurelessScrapedMotionValues
+                      }
                   )
               )
             : undefined
@@ -1408,8 +1416,10 @@
      * @param late Whether the component rendered before its features arrived.
      *   A late node gets `manuallyAnimateOnMount = true`, so it animates in
      *   from `initial` (upstream `use-visual-element.ts:84-86`). It is seeded
-     *   from the first-render snapshot, and its style MotionValues are reset to
-     *   it, as upstream (`motion-dom` `render/VisualElement.ts:437-446`).
+     *   from the first-render snapshot. A style MotionValue that changed since
+     *   the first render keeps its value, which wins over `initial`; an
+     *   unchanged one is reset to the seed, as upstream (`motion-dom`
+     *   `render/VisualElement.ts` constructor @ v15.0.3, #4160).
      * @returns Nothing.
      */
     const createNodes = (late: boolean) => {
@@ -1438,8 +1448,11 @@
                 // legacy-writer deletion — plan 002 Step 3.
                 seedLatestValues: true,
                 // A late node starts from the first render, not the current
-                // props (see `featurelessLatestValues`).
+                // props (see `featurelessLatestValues`), and forwards the
+                // first-render scraped MotionValues (e.g. SVG attributes) so
+                // `VisualElement`'s constructor keeps any that changed (#4160).
                 latestValues: lateSeed,
+                motionValues: late ? featurelessScrapedMotionValues : undefined,
                 // `props` has no `style`, so flag a MotionValue opacity for
                 // the opacity-0 → 0.001 seed exemption (Motion 15).
                 hasStyleOpacityMotionValue: hasStyleOpacityMotionValue(),
@@ -1489,19 +1502,26 @@
         // commit must run its initial animation.
         if (late) node.manuallyAnimateOnMount = true
         // The node is created without `style` (see above), so motion-dom's own
-        // constructor reset never sees the style MotionValues. Mirror it here
-        // (`render/VisualElement.ts:437-446`): each style MotionValue goes back
-        // to its first-render value, and the first `node.update()` then binds it
-        // and writes that value into `latestValues`. A `set()` made while the
-        // `m` was featureless is lost, as upstream. `willChange` is left out,
-        // as upstream does (`const { willChange, ...initialMotionValues }`).
+        // constructor loop never sees the style MotionValues. Mirror it here
+        // (`render/VisualElement.ts` constructor @ v15.0.3, #4160): a style
+        // MotionValue that changed since the first render (compared with its
+        // first-render value, upstream's `visualState.motionValues`) is kept
+        // and written into `latestValues`, so it wins over `initial`. An
+        // unchanged one is reset to the seed (`initial`, or its first-render
+        // value), and the first `node.update()` then binds it. `baseTarget` is
+        // left alone, as upstream copies it before this loop. `willChange` is
+        // left out, as upstream does (`const { willChange, ...initialMotionValues }`).
         if (lateSeed) {
             const style = untrack(() => styleProp)
             if (style && typeof style === 'object') {
                 for (const [key, value] of Object.entries(style)) {
                     if (key === 'willChange') continue
                     const first = lateSeed[key]
-                    if (first !== undefined && isMotionValue(value)) value.set(first)
+                    if (first === undefined || !isMotionValue(value)) continue
+                    const current = value.get() as AnyResolvedKeyframe
+                    // Changed since the first render: keep it (#4160).
+                    if (current !== featurelessStyleValues?.[key]) node.latestValues[key] = current
+                    else value.set(first)
                 }
             }
         }
@@ -1745,13 +1765,38 @@
     // owns SVG attribute writes. `e2e/svg` and `e2e/utilities/transform-template`
     // both stay green. (plan 002 Step 7)
 
+    /**
+     * Resolves a controls definition for `controls.set()`. A resolver gets
+     * `custom`, the node's current values and their velocities, as upstream's
+     * `resolveVariant` passes them (`motion-dom`
+     * `render/utils/resolve-variants.ts` `getValueState` @ v15.0.3).
+     *
+     * @param definition - The definition passed to `controls.set()`.
+     * @param node - The component's VisualElement.
+     * @returns The target to jump to, or `undefined` for an unknown label.
+     */
     const resolveAnimationControlsDefinition = (
-        definition: AnimationControlsDefinition
+        definition: AnimationControlsDefinition,
+        node: NonNullable<typeof visualElement>
     ): DOMKeyframesDefinition | undefined => {
+        const current: ResolvedValues = {}
+        const velocity: ResolvedValues = {}
+        node.values.forEach((value, key) => {
+            current[key] = value.get()
+            velocity[key] = value.getVelocity()
+        })
         const resolvedDefinition =
-            typeof definition === 'function' ? definition(effectiveCustom) : definition
+            typeof definition === 'function'
+                ? definition(effectiveCustom, current, velocity)
+                : definition
         if (typeof resolvedDefinition === 'string' || Array.isArray(resolvedDefinition)) {
-            return resolveVariantList(variantsProp, resolvedDefinition, effectiveCustom)
+            return resolveVariantList(
+                variantsProp,
+                resolvedDefinition,
+                effectiveCustom,
+                current,
+                velocity
+            )
         }
         return resolvedDefinition
     }
@@ -1908,6 +1953,9 @@
             const mounted = visualElement.current as SVGElement | null | undefined
             for (const key of Object.keys(values)) {
                 if (!isSVGStyleKey(key, mounted)) delete values[key]
+                // The slot serialises these itself, so it adds the unit the
+                // node's own writer adds (`styleValue` @ v15.0.3, #4159).
+                else values[key] = svgLengthStyleValue(key, values[key])
             }
             return isNotEmpty(values) ? values : undefined
         }
@@ -3886,7 +3934,7 @@
             // `set` is a jump, not an animation: resolve to resting values and
             // write them straight onto the node.
             set: (definition) => {
-                const resolved = resolveAnimationControlsDefinition(definition)
+                const resolved = resolveAnimationControlsDefinition(definition, node)
                 if (!resolved) return
                 // Split the orchestration keys out before collapsing: `transition`
                 // is irrelevant to a jump, and `transitionEnd` values are applied

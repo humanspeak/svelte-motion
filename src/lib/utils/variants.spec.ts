@@ -62,6 +62,20 @@ describe('utils/variants - resolveVariant', () => {
         // The real key still resolves.
         expect(resolveVariant(variants, 'real')).toEqual({ opacity: 1 })
     })
+
+    it('forwards current and velocity to function-form variants', () => {
+        const variants: Variants = {
+            step: (custom, current, velocity) => ({
+                x: (current.x as number) + (custom as number),
+                y: velocity.x
+            })
+        }
+        expect(resolveVariant(variants, 'step', 5, { x: 10 }, { x: 25 })).toEqual({ x: 15, y: 25 })
+        expect(resolveVariantList(variants, ['step'], 5, { x: 10 }, { x: 25 })).toEqual({
+            x: 15,
+            y: 25
+        })
+    })
 })
 
 describe('utils/variants - resolveInitial', () => {
