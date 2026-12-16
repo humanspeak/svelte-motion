@@ -45,18 +45,17 @@
     // `+page.server.ts` (cached for ~1 hour at the edge and in memory).
     // Renderer / hook / tag counts come from library exports directly,
     // so those stay live automatically.
+    const dependencyCount = $derived(String(packageStats.dependencyCount ?? '—'))
     const PKG_NAME = $derived(packageStats.name)
     const PKG_VERSION = $derived(packageStats.version)
-    const TARBALL_KB = $derived(
+    const TARBALL_KIB = $derived(
         packageStats.tarballBytes !== null
             ? Math.round(packageStats.tarballBytes / 102.4) / 10
             : null
     )
 
-    // Counts are static facts about the library surface area. They change
-    // rarely; cheap to keep them inline rather than re-deriving at runtime.
-    const TAG_COUNT = 170 // motion.<tag> proxies (HTML + SVG)
-    const HOOK_COUNT = 16 // useAnimate, useScroll, useSpring, useTransform, ...
+    const TAG_COUNT = $derived(data.tagCount)
+    const HOOK_COUNT = $derived(data.hookCount)
     const GESTURE_COUNT = 5 // hover, tap, drag, focus, in-view
 
     interface StatItem {
@@ -77,11 +76,11 @@
         },
         {
             k: 'tarball',
-            v: TARBALL_KB !== null ? String(TARBALL_KB) : '—',
-            sup: TARBALL_KB !== null ? 'kB' : undefined,
+            v: TARBALL_KIB !== null ? String(TARBALL_KIB) : '—',
+            sup: TARBALL_KIB !== null ? 'KiB' : undefined,
             n: 'packed (npm gz)'
         },
-        { k: 'runtime deps', v: '2', n: 'motion · motion-dom' },
+        { k: 'runtime deps', v: dependencyCount, n: 'direct npm dependencies' },
         { k: 'licence', v: 'MIT', n: 'on GitHub' }
     ])
 
@@ -397,9 +396,9 @@
                 <div><span class="k">version</span> · <span class="v">{PKG_VERSION}</span></div>
                 <div>
                     <span class="k">tarball</span> ·
-                    <span class="v">{TARBALL_KB !== null ? `${TARBALL_KB} kB gz` : '—'}</span>
+                    <span class="v">{TARBALL_KIB !== null ? `${TARBALL_KIB} KiB gz` : '—'}</span>
                 </div>
-                <div><span class="k">deps</span> · <span class="v">2</span></div>
+                <div><span class="k">deps</span> · <span class="v">{dependencyCount}</span></div>
                 <div><span class="k">licence</span> · <span class="v">MIT</span></div>
                 <hr />
                 <div><span class="k">motion tags</span> · <span class="v">{TAG_COUNT}</span></div>
