@@ -1,5 +1,8 @@
 import { getPostHogClient } from '#lib/server/posthog.js'
-import { createSecurityHeadersHandle } from '@humanspeak/docs-kit/hooks'
+import {
+    createMarkdownNegotiationHandle,
+    createSecurityHeadersHandle
+} from '@humanspeak/docs-kit/hooks'
 import { sequence, type Handle, type HandleServerError } from '@sveltejs/kit/hooks'
 
 const handlePostHogProxy: Handle = async ({ event, resolve }) => {
@@ -39,7 +42,11 @@ const handlePostHogProxy: Handle = async ({ event, resolve }) => {
     return resolve(event)
 }
 
-export const handle: Handle = sequence(handlePostHogProxy, createSecurityHeadersHandle())
+export const handle: Handle = sequence(
+    handlePostHogProxy,
+    createSecurityHeadersHandle(),
+    createMarkdownNegotiationHandle()
+)
 
 /**
  * Reports unexpected server errors when analytics is configured.

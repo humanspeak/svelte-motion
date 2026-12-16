@@ -56,22 +56,22 @@ lint:
               - svelte
               - javascript
     enabled:
-        - grype@0.121.1
+        - grype@0.122.1
         - sort-package-json@4.1.0
-        - checkov@3.4.3
-        - eslint@10.14.0
+        - checkov@3.4.15
+        - eslint@10.17.0
         - git-diff-check
-        - markdownlint@0.50.0
-        - osv-scanner@2.7.0
+        - markdownlint@0.50.1
+        - osv-scanner@2.7.1
         - oxipng@10.2.1
-        - prettier@3.9.10
-        - shellcheck@0.11.0
-        - shfmt@3.14.1
+        - prettier@3.10.3
+        - shellcheck@0.12.0
+        - shfmt@3.15.0
         - svgo@4.1.0
         - taplo@0.10.0
-        - trufflehog@3.99.8
+        - trufflehog@3.100.1
         - yamllint@1.38.0
-        - zizmor@1.32.0
+        - zizmor@1.33.1
 actions:
     disabled:
         - trunk-announce
@@ -80,4 +80,4 @@ actions:
         - trunk-upgrade-available
 tools:
     enabled:
-        - oxfmt@0.76.0
+        - oxfmt@0.83.0
