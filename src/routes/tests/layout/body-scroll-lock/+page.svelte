@@ -48,6 +48,8 @@
     let card = $state<HTMLElement | null>(null)
     let cardTop = $state(0)
     let maxJump = $state(0)
+    /** `performance.now()` until which frame changes count towards the verdict. */
+    let recordUntil = 0
 
     onMount(() => {
         if (window.location.search.includes('@isPlaywright=true')) return
@@ -57,7 +59,11 @@
         const sample = () => {
             if (card) {
                 const top = card.getBoundingClientRect().top
-                if (previous !== null) maxJump = Math.max(maxJump, Math.abs(top - previous))
+                // Only the moment after a Lock/Unlock is judged: scrolling and
+                // Move change the card's top on purpose.
+                if (previous !== null && !moved && performance.now() < recordUntil) {
+                    maxJump = Math.max(maxJump, Math.abs(top - previous))
+                }
                 previous = top
                 cardTop = top
             }
@@ -67,12 +73,15 @@
         return () => cancelAnimationFrame(raf)
     })
 
-    /** Above this frame-to-frame change (px) since the last Lock/Unlock, the card jumped. */
+    /** Above this frame-to-frame change (px) just after a Lock/Unlock, the card jumped. */
     const JUMP_THRESHOLD = 2
+    /** How long after a Lock/Unlock (ms) the card's top is watched. */
+    const RECORD_MS = 600
     const jumped = $derived(maxJump > JUMP_THRESHOLD)
 
     const toggle = () => {
         maxJump = 0
+        recordUntil = performance.now() + RECORD_MS
         locked = !locked
     }
 
@@ -80,7 +89,7 @@
         {
             text: 'Scroll down until the purple card is in view. Click Lock, then Unlock. Then click Move.',
             expected:
-                'Lock and Unlock: the card does not move at all. Move: the card glides down 100px over one second.'
+                'Lock and Unlock: the card does not move at all and the chip stays STEADY. Move: the card glides down 100px over one second (the chip only watches the 0.6s after each Lock or Unlock, so scrolling and Move never trip it).'
         }
     ]
 </script>
@@ -137,7 +146,8 @@
             <span class="verdict" class:ok={!jumped} class:bad={jumped}>
                 {jumped ? 'JUMPED' : 'STEADY'}
             </span>
-            Card top: <b>{cardTop.toFixed(1)}px</b> · Largest frame change since Lock/Unlock:
+            Card top: <b>{cardTop.toFixed(1)}px</b> · Largest frame change in the 0.6s after
+            Lock/Unlock:
             <b>{maxJump.toFixed(1)}px</b>
         {/if}
     {/snippet}
