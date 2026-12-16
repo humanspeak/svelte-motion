@@ -732,7 +732,7 @@
                             Compact map. Project blurb, feature list, type catalogue, doc URLs. Drop
                             into any agent for ground-truth lookup.
                         </p>
-                        <div class="ai-cell-foot">~3 kB · open ↗</div>
+                        <div class="ai-cell-foot">Open documentation index ↗</div>
                     </a>
                     <a
                         class="ai-cell"
@@ -749,7 +749,7 @@
                             Full reference. Every prop, hook, variant pattern, drag option, exit
                             mode — with code snippets. Optimised for LLM context windows.
                         </p>
-                        <div class="ai-cell-foot">~16 kB · open ↗</div>
+                        <div class="ai-cell-foot">Open full documentation ↗</div>
                     </a>
                     <a
                         class="ai-cell"
@@ -766,7 +766,7 @@
                             Every doc page mirrored as raw markdown. Append <code>.md</code> to any doc
                             URL to fetch the source the chatbot can quote verbatim.
                         </p>
-                        <div class="ai-cell-foot">36 docs · open ↗</div>
+                        <div class="ai-cell-foot">Open Markdown mirror ↗</div>
                     </a>
                 </div>
                 <div class="ai-prompt">
