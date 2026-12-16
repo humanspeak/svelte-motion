@@ -667,6 +667,15 @@ export interface MakeLatestValuesOptions {
      * a MotionValue-driven opacity, as upstream does via the scrape.
      */
     hasStyleOpacityMotionValue?: boolean
+    /**
+     * Optional output map populated with the first-render values of any
+     * MotionValues scraped from `props` (for example SVG attribute
+     * MotionValues). Mirrors upstream's `rendered` parameter in
+     * `use-visual-state.ts` (`makeLatestValues` @ v15.0.3, #4160), so a node
+     * created later can tell which bound MotionValues changed before features
+     * loaded.
+     */
+    renderedMotionValues?: ResolvedValues
 }
 
 /**
@@ -717,7 +726,9 @@ export const makeLatestValues = (
     const motionValues = scrapeMotionValues(props, {})
     const opacityIsMotionValue = !!motionValues.opacity || !!options.hasStyleOpacityMotionValue
     for (const key of Object.keys(motionValues)) {
-        values[key] = resolveMotionValue(motionValues[key])
+        const resolved = resolveMotionValue(motionValues[key])
+        values[key] = resolved
+        if (options.renderedMotionValues) options.renderedMotionValues[key] = resolved
     }
 
     let { initial, animate } = props as { initial?: unknown; animate?: unknown }
@@ -835,6 +846,14 @@ export interface CreateMotionVisualElementOptions {
      */
     latestValues?: ResolvedValues
     /**
+     * First-render values of MotionValues scraped from `props` when
+     * `latestValues` was captured (upstream `visualState.motionValues`
+     * @ v15.0.3, #4160). Forwarded to the VisualElement constructor so a late
+     * node keeps any scraped MotionValue (such as an SVG attribute) that
+     * changed before features loaded.
+     */
+    motionValues?: ResolvedValues
+    /**
      * Forwarded to {@link makeLatestValues}: whether `style.opacity` is a
      * MotionValue (`props` is passed without `style` at creation).
      */
@@ -878,6 +897,7 @@ export const createMotionVisualElement = (
         context = {},
         seedLatestValues = true,
         latestValues: seed,
+        motionValues,
         hasStyleOpacityMotionValue
     } = options
 
@@ -904,6 +924,7 @@ export const createMotionVisualElement = (
                 ...shared,
                 visualState: {
                     latestValues,
+                    ...(motionValues ? { motionValues } : {}),
                     renderState: createRenderState(true)
                 }
             },
@@ -916,6 +937,7 @@ export const createMotionVisualElement = (
             ...shared,
             visualState: {
                 latestValues,
+                ...(motionValues ? { motionValues } : {}),
                 renderState: createRenderState(false)
             }
         },

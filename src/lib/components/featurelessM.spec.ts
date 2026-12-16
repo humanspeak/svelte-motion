@@ -10,6 +10,7 @@ import FeaturelessOwnedPresenceProbe from './__tests__/FeaturelessOwnedPresenceP
 import FeaturelessParentProbe from './__tests__/FeaturelessParentProbe.svelte'
 import FeaturelessPresenceProbe from './__tests__/FeaturelessPresenceProbe.svelte'
 import FeaturelessStyleProbe from './__tests__/FeaturelessStyleProbe.svelte'
+import FeaturelessSvgAttrProbe from './__tests__/FeaturelessSvgAttrProbe.svelte'
 import FeaturelessSvgProbe from './__tests__/FeaturelessSvgProbe.svelte'
 
 // Plan 016 (Motion parity). Upstream (Motion 14.7.1 `render/components/m/create.ts`,
@@ -294,6 +295,67 @@ describe('m without LazyMotion features', () => {
         await flushTimers()
 
         expect(probe.getWillChange()).toBe('transform')
+    })
+
+    type SvgAttrProbe = {
+        setCx: (value: number) => void
+        getCx: () => number
+    }
+
+    // Upstream `use-visual-state.ts` scrapes SVG attribute MotionValues too, so
+    // `SVGVisualElement`'s constructor (#4160) keeps one changed before features load.
+    it('a late SVG node keeps an attribute MotionValue changed before its bundle arrives', async () => {
+        const features = createDeferred<typeof domMax>()
+        const { component } = render(FeaturelessSvgAttrProbe, {
+            props: { loader: async () => features.promise }
+        })
+        await flushTimers()
+        const probe = component as unknown as SvgAttrProbe
+        probe.setCx(200)
+        await flushTimers()
+
+        features.resolve(domMax)
+        await flushTimers()
+        await flushTimers()
+        await flushTimers()
+
+        expect(probe.getCx()).toBe(200)
+        expect(visualElementStore.get(screen.getByTestId('circle'))?.latestValues.cx).toBe(200)
+    })
+
+    it('a late SVG node still starts from initial when an attribute MotionValue has not changed', async () => {
+        const features = createDeferred<typeof domMax>()
+        const { component } = render(FeaturelessSvgAttrProbe, {
+            props: { loader: async () => features.promise, initialCx: 100 }
+        })
+        await flushTimers()
+        const probe = component as unknown as SvgAttrProbe
+
+        features.resolve(domMax)
+        await flushTimers()
+        await flushTimers()
+        await flushTimers()
+
+        expect(probe.getCx()).toBe(100)
+    })
+
+    it('an SVG attribute MotionValue changed before the bundle arrives wins over initial', async () => {
+        const features = createDeferred<typeof domMax>()
+        const { component } = render(FeaturelessSvgAttrProbe, {
+            props: { loader: async () => features.promise, initialCx: 100 }
+        })
+        await flushTimers()
+        const probe = component as unknown as SvgAttrProbe
+        probe.setCx(200)
+        await flushTimers()
+
+        features.resolve(domMax)
+        await flushTimers()
+        await flushTimers()
+        await flushTimers()
+
+        expect(probe.getCx()).toBe(200)
+        expect(visualElementStore.get(screen.getByTestId('circle'))?.latestValues.cx).toBe(200)
     })
 
     // U9. Upstream `useVisualElement` reads a parent that has no node.

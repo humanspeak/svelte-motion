@@ -2,7 +2,7 @@
 // `transition` and `transitionEnd`, and a resolver receives `custom`, the
 // element's current values and their velocities
 // (`packages/motion-dom/src/node/types.ts` `AnimationDefinition` @ v15.0.3).
-import type { AnimationControls } from '$lib'
+import type { AnimationControls, AnimationControlsTarget, Variants } from '$lib'
 import { flushTimers } from '$lib/__tests__/flushTimers'
 import { render } from '@testing-library/svelte'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -29,10 +29,10 @@ afterEach(() => {
     vi.unstubAllGlobals()
 })
 
-const mount = async () => {
+const mount = async (extra?: { variants?: Variants; custom?: unknown }) => {
     let controls: AnimationControls | undefined
     const { component } = render(ControlsDefinitionProbe, {
-        props: { onReady: (next: AnimationControls) => (controls = next) }
+        props: { onReady: (next: AnimationControls) => (controls = next), ...extra }
     })
     await flushTimers()
     await flushTimers()
@@ -49,7 +49,8 @@ const settle = async (promise: Promise<unknown>) => {
 describe('animation controls definitions', () => {
     it('start() takes a transition inside the definition', async () => {
         const { controls, getX } = await mount()
-        expect(await settle(controls.start({ x: 20, transition: { duration: 0.01 } }))).toBe(true)
+        const target: AnimationControlsTarget = { x: 20, transition: { duration: 0.01 } }
+        expect(await settle(controls.start(target))).toBe(true)
         expect(getX()).toBe(20)
     })
 
@@ -95,5 +96,58 @@ describe('animation controls definitions', () => {
         })
         expect(seen).toEqual([10, 0])
         expect(getX()).toBe(11)
+    })
+
+    it('set() passes custom, current and velocity to a function-form variant label', async () => {
+        const seen: unknown[] = []
+        const variants: Variants = {
+            step: (custom: number, current, velocity) => {
+                seen.push(custom, current.x, velocity.x)
+                return { x: (current.x as number) + custom }
+            }
+        }
+        const { controls, getX } = await mount({ variants, custom: 5 })
+        controls.set({ x: 10 })
+        controls.set('step')
+        expect(seen).toEqual([5, 10, 0])
+        expect(getX()).toBe(15)
+    })
+
+    it('set() passes custom, current and velocity through a resolver returning a variant label', async () => {
+        const seen: unknown[] = []
+        const variants: Variants = {
+            step: (custom: number, current, velocity) => {
+                seen.push(custom, current.x, velocity.x)
+                return { x: (current.x as number) + custom }
+            }
+        }
+        const { controls, getX } = await mount({ variants, custom: 7 })
+        controls.set({ x: 10 })
+        controls.set((custom, current) => {
+            expect(custom).toBe(7)
+            expect(current.x).toBe(10)
+            return 'step'
+        })
+        expect(seen).toEqual([7, 10, 0])
+        expect(getX()).toBe(17)
+    })
+
+    it('set() passes custom, current and velocity to each entry in a variant label list', async () => {
+        const seen: unknown[] = []
+        const variants: Variants = {
+            first: (custom: number, current, velocity) => {
+                seen.push('first', custom, current.x, velocity.x)
+                return { x: (current.x as number) + custom }
+            },
+            second: (custom: number, current, velocity) => {
+                seen.push('second', custom, current.x, velocity.x)
+                return { x: (current.x as number) + custom * 2 }
+            }
+        }
+        const { controls, getX } = await mount({ variants, custom: 4 })
+        controls.set({ x: 10 })
+        controls.set(['first', 'second'])
+        expect(seen).toEqual(['first', 4, 10, 0, 'second', 4, 10, 0])
+        expect(getX()).toBe(18)
     })
 })

@@ -50,7 +50,15 @@ import type { Snippet } from 'svelte'
  */
 export type VariantTarget = DOMKeyframesDefinition & { transition?: AnimationOptions }
 
-export type Variant = VariantTarget | ((custom: unknown) => VariantTarget) | undefined
+export type Variant =
+    | VariantTarget
+    | ((
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any -- as upstream's `TargetResolver`
+          custom: any,
+          current: ResolvedValues,
+          velocity: ResolvedValues
+      ) => VariantTarget)
+    | undefined
 
 /**
  * Variants define named animation states that can be referenced by string keys.

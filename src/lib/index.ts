@@ -191,6 +191,7 @@ export type {
     AnimationControls,
     AnimationControlsDefinition,
     AnimationControlsSubscriber,
+    AnimationControlsTarget,
     DragAxis,
     DragConstraints,
     DragControls,

@@ -10,6 +10,7 @@ import type {
     Variants
 } from '$lib/types'
 import type { DOMKeyframesDefinition } from 'motion'
+import type { ResolvedValues } from 'motion-dom'
 
 /**
  * Resolves a variant key to its keyframes definition.
@@ -23,6 +24,10 @@ import type { DOMKeyframesDefinition } from 'motion'
  * @param custom - Value forwarded to function-form variants. Pass-through
  *     `undefined` when no `custom` is in scope; the dynamic variant itself
  *     decides how to handle the absent input.
+ * @param current - Current resolved values for the element, forwarded as the
+ *     second argument to function-form variants (defaults to `{}`).
+ * @param velocity - Current value velocities for the element, forwarded as the
+ *     third argument to function-form variants (defaults to `{}`).
  * @returns The keyframes definition for the variant, or `undefined` if the
  *     key is missing.
  *
@@ -40,7 +45,9 @@ import type { DOMKeyframesDefinition } from 'motion'
 export const resolveVariant = (
     variants: Variants | undefined,
     key: string | undefined,
-    custom?: unknown
+    custom?: unknown,
+    current?: ResolvedValues,
+    velocity?: ResolvedValues
 ): DOMKeyframesDefinition | undefined => {
     if (!variants || !key) return undefined
     // Guard against built-in / inherited keys like 'toString' or
@@ -49,7 +56,7 @@ export const resolveVariant = (
     // the merge path.
     if (!Object.prototype.hasOwnProperty.call(variants, key)) return undefined
     const entry = variants[key]
-    if (typeof entry === 'function') return entry(custom)
+    if (typeof entry === 'function') return entry(custom, current ?? {}, velocity ?? {})
     return entry
 }
 
@@ -65,6 +72,8 @@ export const resolveVariant = (
  * @param variants - The variants object containing named animation states.
  * @param keys - A single variant key or an array of variant keys.
  * @param custom - Forwarded to function-form variants (per-entry).
+ * @param current - Current resolved values forwarded to function-form variants.
+ * @param velocity - Current value velocities forwarded to function-form variants.
  * @returns Merged keyframes definition, or `undefined` when nothing resolved.
  *
  * @example
@@ -82,15 +91,17 @@ export const resolveVariant = (
 export const resolveVariantList = (
     variants: Variants | undefined,
     keys: string | string[] | undefined,
-    custom?: unknown
+    custom?: unknown,
+    current?: ResolvedValues,
+    velocity?: ResolvedValues
 ): DOMKeyframesDefinition | undefined => {
     if (keys === undefined) return undefined
-    if (typeof keys === 'string') return resolveVariant(variants, keys, custom)
+    if (typeof keys === 'string') return resolveVariant(variants, keys, custom, current, velocity)
     if (keys.length === 0) return undefined
 
     let merged: Record<string, unknown> | undefined
     for (const key of keys) {
-        const entry = resolveVariant(variants, key, custom)
+        const entry = resolveVariant(variants, key, custom, current, velocity)
         // Defensive: only merge plain keyframe objects. A function-form
         // variant could return something else (array, class instance,
         // string) under a misuse, and spreading those would corrupt the

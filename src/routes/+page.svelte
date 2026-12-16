@@ -1676,6 +1676,14 @@
                 <li>
                     <a
                         class="text-blue-300 hover:underline"
+                        href={resolve('/tests/motion/controls-definition') + searchParams}
+                    >
+                        useAnimationControls — full definition &amp; dynamic variants
+                    </a>
+                </li>
+                <li>
+                    <a
+                        class="text-blue-300 hover:underline"
                         href={resolve('/tests/animation-frame') + searchParams}
                     >
                         useAnimationFrame

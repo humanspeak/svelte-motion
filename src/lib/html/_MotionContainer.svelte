@@ -1362,6 +1362,8 @@
     // render reads it instead of re-deriving every pass, and a late node is
     // seeded from it together with `featurelessStyleValues`. No style keys:
     // `buildMotionNodeProps(false)` omits `style` (plan 016, Design 4).
+    const featurelessScrapedMotionValues: ResolvedValues | undefined =
+        typeof window !== 'undefined' && startedFeatureless ? {} : undefined
     const featurelessLatestValues =
         typeof window !== 'undefined' && startedFeatureless
             ? untrack(() =>
@@ -1372,7 +1374,10 @@
                       isSVGTag(String(tag))
                           ? scrapeSVGMotionValuesFromProps
                           : scrapeHTMLMotionValuesFromProps,
-                      { hasStyleOpacityMotionValue: hasStyleOpacityMotionValue() }
+                      {
+                          hasStyleOpacityMotionValue: hasStyleOpacityMotionValue(),
+                          renderedMotionValues: featurelessScrapedMotionValues
+                      }
                   )
               )
             : undefined
@@ -1443,8 +1448,11 @@
                 // legacy-writer deletion — plan 002 Step 3.
                 seedLatestValues: true,
                 // A late node starts from the first render, not the current
-                // props (see `featurelessLatestValues`).
+                // props (see `featurelessLatestValues`), and forwards the
+                // first-render scraped MotionValues (e.g. SVG attributes) so
+                // `VisualElement`'s constructor keeps any that changed (#4160).
                 latestValues: lateSeed,
+                motionValues: late ? featurelessScrapedMotionValues : undefined,
                 // `props` has no `style`, so flag a MotionValue opacity for
                 // the opacity-0 → 0.001 seed exemption (Motion 15).
                 hasStyleOpacityMotionValue: hasStyleOpacityMotionValue(),
@@ -1771,18 +1779,24 @@
         definition: AnimationControlsDefinition,
         node: NonNullable<typeof visualElement>
     ): DOMKeyframesDefinition | undefined => {
-        let resolvedDefinition: Exclude<AnimationControlsDefinition, (...args: never[]) => unknown>
-        if (typeof definition === 'function') {
-            const current: ResolvedValues = {}
-            const velocity: ResolvedValues = {}
-            node.values.forEach((value, key) => {
-                current[key] = value.get()
-                velocity[key] = value.getVelocity()
-            })
-            resolvedDefinition = definition(effectiveCustom, current, velocity)
-        } else resolvedDefinition = definition
+        const current: ResolvedValues = {}
+        const velocity: ResolvedValues = {}
+        node.values.forEach((value, key) => {
+            current[key] = value.get()
+            velocity[key] = value.getVelocity()
+        })
+        const resolvedDefinition =
+            typeof definition === 'function'
+                ? definition(effectiveCustom, current, velocity)
+                : definition
         if (typeof resolvedDefinition === 'string' || Array.isArray(resolvedDefinition)) {
-            return resolveVariantList(variantsProp, resolvedDefinition, effectiveCustom)
+            return resolveVariantList(
+                variantsProp,
+                resolvedDefinition,
+                effectiveCustom,
+                current,
+                velocity
+            )
         }
         return resolvedDefinition
     }

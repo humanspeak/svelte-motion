@@ -18,5 +18,14 @@ test.describe('LazyMotion async motion value', () => {
         await expect.poll(() => translateX('kept')).toBeCloseTo(200, 0)
         await expect.poll(() => translateX('initial')).toBeCloseTo(100, 0)
         await expect.poll(() => translateX('wins')).toBeCloseTo(200, 0)
+
+        await expect.poll(() => page.getByTestId('svg-values').textContent()).toBe('200,100,200')
+
+        const svgCx = (testId: string) =>
+            page.getByTestId(testId).evaluate((el) => Number.parseFloat(getComputedStyle(el).cx))
+
+        await expect.poll(() => svgCx('svg-kept')).toBeCloseTo(200, 0)
+        await expect.poll(() => svgCx('svg-initial')).toBeCloseTo(100, 0)
+        await expect.poll(() => svgCx('svg-wins')).toBeCloseTo(200, 0)
     })
 })

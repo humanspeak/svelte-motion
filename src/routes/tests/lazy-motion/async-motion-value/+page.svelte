@@ -35,17 +35,24 @@
     const a = useMotionValue(0)
     const b = useMotionValue(0)
     const c = useMotionValue(0)
+    const svgA = useMotionValue(0)
+    const svgB = useMotionValue(0)
+    const svgC = useMotionValue(0)
 
     let values = $state({ a: 0, b: 0, c: 0 })
+    let svgValues = $state({ a: 0, b: 0, c: 0 })
     let isTester = $state(false)
 
     onMount(() => {
         // Changed while the features are still loading.
         a.set(200)
         c.set(200)
+        svgA.set(200)
+        svgC.set(200)
         isTester = !window.location.search.includes('@isPlaywright=true')
         const timer = setInterval(() => {
             values = { a: a.get(), b: b.get(), c: c.get() }
+            svgValues = { a: svgA.get(), b: svgB.get(), c: svgC.get() }
         }, 50)
         return () => clearInterval(timer)
     })
@@ -53,11 +60,14 @@
     const keptOk = $derived(loaded && values.a === 200)
     const initialOk = $derived(loaded && values.b === 100)
     const winsOk = $derived(loaded && values.c === 200)
+    const svgKeptOk = $derived(loaded && svgValues.a === 200)
+    const svgInitialOk = $derived(loaded && svgValues.b === 100)
+    const svgWinsOk = $derived(loaded && svgValues.c === 200)
 
     const steps: TesterStep[] = [
         {
             text: 'Reload the page and wait about a second.',
-            expected: 'Boxes end at 200px, 100px, 200px.',
+            expected: 'HTML boxes (x) and SVG circles (cx) both snap to 200px, 100px, 200px.',
             action: { label: 'Reload', run: () => window.location.reload() }
         }
     ]
@@ -78,10 +88,44 @@
             <span class="label">wins</span>
             <m.div data-testid="wins" class="box" initial={{ x: 100 }} style={{ x: c }} />
         </div>
+        <h2 class="subheading">SVG attribute MotionValue (cx)</h2>
+        <div class="row">
+            <span class="label">svg kept</span>
+            <svg class="svg-track" viewBox="-24 0 288 44" width="288" height="44">
+                <m.circle data-testid="svg-kept" cx={svgA} cy={22} r={16} fill="#38bdf8" />
+            </svg>
+        </div>
+        <div class="row">
+            <span class="label">svg init</span>
+            <svg class="svg-track" viewBox="-24 0 288 44" width="288" height="44">
+                <m.circle
+                    data-testid="svg-initial"
+                    cx={svgB}
+                    cy={22}
+                    r={16}
+                    fill="#38bdf8"
+                    initial={{ cx: 100 }}
+                />
+            </svg>
+        </div>
+        <div class="row">
+            <span class="label">svg wins</span>
+            <svg class="svg-track" viewBox="-24 0 288 44" width="288" height="44">
+                <m.circle
+                    data-testid="svg-wins"
+                    cx={svgC}
+                    cy={22}
+                    r={16}
+                    fill="#38bdf8"
+                    initial={{ cx: 100 }}
+                />
+            </svg>
+        </div>
     </LazyMotion>
     <div class="readout" hidden>
         <span data-testid="loaded">{loaded}</span>
         <span data-testid="values">{`${values.a},${values.b},${values.c}`}</span>
+        <span data-testid="svg-values">{`${svgValues.a},${svgValues.b},${svgValues.c}`}</span>
     </div>
 </main>
 
@@ -89,13 +133,14 @@
     eyebrow="Motion 15.0.3 · lazy.test.tsx (#4160)"
     title="LazyMotion: a motion value changed before features load"
     {steps}
-    status="The current build is expected to pass: all three verdicts green."
+    status="The current build is expected to pass: all six verdicts green."
 >
     {#snippet checks()}
         <p>
-            Each box binds <code>x</code> through <code>style</code> inside an async
-            <code>LazyMotion</code>. The first and third boxes set <code>x</code> to 200 while the features
-            are still loading; the second never changes it.
+            The purple boxes bind <code>x</code> through <code>style</code>, and the blue SVG
+            circles bind <code>cx</code> as a top-level attribute inside an async
+            <code>LazyMotion</code>. The first and third of each set their value to 200 while the
+            features are still loading; the second never changes it.
         </p>
         <p>
             Once the features arrive, a changed value is kept and wins over
@@ -107,16 +152,30 @@
             {#if !loaded}
                 Loading features…
             {:else}
-                <span class="verdict" class:ok={keptOk} class:bad={!keptOk}>
-                    {keptOk ? 'KEPT' : 'RESET'}
-                </span>
-                <span class="verdict" class:ok={initialOk} class:bad={!initialOk}>
-                    {initialOk ? 'INITIAL' : 'WRONG'}
-                </span>
-                <span class="verdict" class:ok={winsOk} class:bad={!winsOk}>
-                    {winsOk ? 'WINS' : 'RESET TO INITIAL'}
-                </span>
-                x: <b>{values.a}</b> · <b>{values.b}</b> · <b>{values.c}</b>
+                <div>
+                    <span class="verdict" class:ok={keptOk} class:bad={!keptOk}>
+                        {keptOk ? 'KEPT' : 'RESET'}
+                    </span>
+                    <span class="verdict" class:ok={initialOk} class:bad={!initialOk}>
+                        {initialOk ? 'INITIAL' : 'WRONG'}
+                    </span>
+                    <span class="verdict" class:ok={winsOk} class:bad={!winsOk}>
+                        {winsOk ? 'WINS' : 'RESET TO INITIAL'}
+                    </span>
+                    x: <b>{values.a}</b> · <b>{values.b}</b> · <b>{values.c}</b>
+                </div>
+                <div class="svg-summary">
+                    <span class="verdict" class:ok={svgKeptOk} class:bad={!svgKeptOk}>
+                        {svgKeptOk ? 'SVG KEPT' : 'SVG RESET'}
+                    </span>
+                    <span class="verdict" class:ok={svgInitialOk} class:bad={!svgInitialOk}>
+                        {svgInitialOk ? 'SVG INITIAL' : 'SVG WRONG'}
+                    </span>
+                    <span class="verdict" class:ok={svgWinsOk} class:bad={!svgWinsOk}>
+                        {svgWinsOk ? 'SVG WINS' : 'SVG RESET TO INITIAL'}
+                    </span>
+                    cx: <b>{svgValues.a}</b> · <b>{svgValues.b}</b> · <b>{svgValues.c}</b>
+                </div>
             {/if}
         {/if}
     {/snippet}
@@ -132,6 +191,11 @@
         font-weight: 600;
         margin-bottom: 16px;
     }
+    .subheading {
+        font-size: 0.9rem;
+        font-weight: 600;
+        margin: 20px 0 10px;
+    }
     .row {
         display: flex;
         align-items: center;
@@ -139,8 +203,14 @@
         margin-bottom: 16px;
     }
     .label {
-        width: 56px;
+        width: 68px;
         font-size: 0.85rem;
+    }
+    .svg-track {
+        overflow: visible;
+    }
+    .svg-summary {
+        margin-top: 6px;
     }
     .row :global(.box) {
         width: 80px;
