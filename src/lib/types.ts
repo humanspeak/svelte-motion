@@ -1158,8 +1158,27 @@ export type MotionTransformPoint = (point: { x: number; y: number }) => {
 }
 
 /**
+ * Decides whether a prop is forwarded to the rendered DOM element.
+ *
+ * Set on {@link MotionConfigProps.isValidProp}. Event listeners (keys starting
+ * with `on`) are never passed to it.
+ *
+ * @param key The prop name as written on the motion component.
+ * @returns `false` to keep the prop off the element, `true` to forward it.
+ *
+ * @example
+ * ```ts
+ * const isValidProp: IsValidProp = (key) => !key.startsWith('$')
+ * ```
+ */
+export type IsValidProp = (key: string) => boolean
+
+/**
  * Configuration inherited by motion components below a {@link MotionConfig}
  * provider.
+ *
+ * A nested provider inherits every prop it omits. A prop passed as an explicit
+ * `undefined` clears the inherited value instead.
  */
 export type MotionConfigProps = {
     /** Animation configuration */
@@ -1199,6 +1218,30 @@ export type MotionConfigProps = {
      * @see https://motion.dev/docs/react-motion-config#transformpagepoint
      */
     transformPagePoint?: MotionTransformPoint
+    /**
+     * A `nonce` for the elements Motion injects, for use with a Content
+     * Security Policy (CSP).
+     *
+     * Set on the `<style>` that `AnimatePresence mode="popLayout"` injects, as
+     * in Framer Motion, and on the inline `<script>` a server-rendered motion
+     * element emits to start its enter animation before hydration. An empty
+     * string sets no `nonce`.
+     *
+     * @see https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Content-Security-Policy/style-src#unsafe_inline_styles
+     */
+    nonce?: string
+    /**
+     * Decide whether a prop is forwarded to the DOM element of descendant
+     * motion components. Useful when wrapping motion components with a
+     * styling library that passes its own props through.
+     *
+     * Event listeners (keys starting with `on`) are always forwarded. A
+     * validator that returns `true` for a motion prop such as `layoutId`
+     * renders that prop as an attribute, as in Framer Motion.
+     *
+     * @see https://motion.dev/docs/react-motion-config#isvalidprop
+     */
+    isValidProp?: IsValidProp
 }
 
 /**

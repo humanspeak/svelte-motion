@@ -165,6 +165,11 @@ const EXAMPLES: Record<string, ExampleEntry> = {
         description:
             'A theme-aware drag-to-close bottom sheet built with drag, a bound y MotionValue, and dragControls.'
     },
+    'motion-config': {
+        title: 'MotionConfig',
+        description:
+            'Filter which props reach the DOM with isValidProp, and pass a Content Security Policy nonce to the styles Motion injects.'
+    },
     'motion-path': {
         title: 'Motion Path',
         description: 'Interactive motion path animation example using Svelte Motion.'
@@ -405,6 +410,7 @@ const EXAMPLE_DOC_OVERRIDES: Record<string, string> = {
     'layout-scroll': '/docs/layout-animations',
     'layout-velocity': '/docs/layout-animations',
     'mobile-drawer': '/docs/drag',
+    'motion-config': '/docs/motion-config',
     'motion-path': '/docs/svg-animation',
     'multi-state-badge': '/docs/animate-presence',
     'notifications-stack': '/docs/animate-presence',

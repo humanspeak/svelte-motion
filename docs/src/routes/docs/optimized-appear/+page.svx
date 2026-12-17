@@ -22,6 +22,8 @@ description: Start SSR appear animations before hydration
 
 Optimized appear starts mount animations from the server-rendered DOM before Svelte hydrates. It mirrors Framer Motion's `data-framer-appear-id` handoff: the SSR element receives an appear id, an inline bootstrap starts WAAPI opacity/transform animation, and the Svelte Motion runtime commits and continues from that visual state during hydration.
 
+If your site sends a Content Security Policy that restricts inline scripts, pass the policy's nonce with [`<MotionConfig nonce>`](/docs/motion-config#nonce). It is added to the inline bootstrap `<script>`, which the browser would otherwise block.
+
 ```svelte
 <script>
     import { motion } from '@humanspeak/svelte-motion'

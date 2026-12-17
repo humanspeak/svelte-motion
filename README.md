@@ -55,7 +55,7 @@ Goal: Framer Motion API parity for Svelte where common React examples can be tra
 | Three.js / vgpu adapters (`/three`, `/vgpu` subpaths)                                  | Supported                                  |
 | Pan gesture API (`onPan*`, `onPanSessionStart`)                                        | Supported                                  |
 | `MotionConfig` (`transition`, `reducedMotion`, `skipAnimations`, `transformPagePoint`) | Supported                                  |
-| Remaining MotionConfig options (`features`, `nonce`, `isValidProp`)                    | Not yet supported                          |
+| `MotionConfig` prop filtering and CSP nonce (`isValidProp`, `nonce`)                   | Supported                                  |
 
 ## Supported elements
 
@@ -295,7 +295,6 @@ Validated against current source and test suite (local run):
 ## Known gaps vs Framer Motion
 
 - `whileInView` does not yet expose Framer-style viewport options.
-- `MotionConfig` does not yet support `features`, `nonce`, or `isValidProp`.
 
 ## External dependencies
 

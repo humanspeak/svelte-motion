@@ -312,6 +312,8 @@ With `mode="popLayout"`, an exiting element is taken out of the layout straight 
 
 It stays there even when popping it moves its container: a list anchored to the bottom of the window (a toast stack), a list centred with `translate(-50%, -50%)`, a list inside a scaled ancestor, or a page whose scroll position is clamped because the content got shorter. Once the update is in the DOM, the element is measured again and offset back, before any layout animation measures it. This works for both the clone form and the owned `present` + `child` form.
 
+The owned form pins the element with a rule in an injected `<style>`. If your site sends a Content Security Policy that restricts inline styles, pass the policy's nonce with [`<MotionConfig nonce>`](/docs/motion-config#nonce) so the browser applies it.
+
 `anchorX` and `anchorY` choose which edges of its container the exiting element is pinned by. Use `anchorY="bottom"` for elements positioned with `bottom: 0`, and `anchorX="right"` for elements positioned with `right: 0` (in right-to-left text the two horizontal edges swap, as in Motion).
 
 ```svelte
@@ -405,7 +407,7 @@ A snippet reads live state. While the `present` + `child` element is held for it
 | `onExitComplete` | `() => void` | `undefined` | Callback invoked once all exit animations complete |
 | `anchorX` | `'left' \| 'right'` | `'left'` | With `mode="popLayout"`, the horizontal edge an exiting element is pinned by |
 | `anchorY` | `'top' \| 'bottom'` | `'top'` | With `mode="popLayout"`, the vertical edge an exiting element is pinned by |
-| `root` | `HTMLElement \| ShadowRoot` | document head | With `mode="popLayout"`, where the pop `<style>` is appended (for example a shadow root) |
+| `root` | `HTMLElement \| ShadowRoot` | document head | With `mode="popLayout"`, where the pop `<style>` is appended (for example a shadow root). The style takes its `nonce` from [`MotionConfig`](/docs/motion-config#nonce) |
 | `propagate` | `boolean` | `false` | Exit this boundary's children when a parent presence exits (needs an owned outer exit) |
 
 ### Motion component props (for AnimatePresence)

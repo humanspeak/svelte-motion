@@ -171,6 +171,29 @@ describe('optimizedAppear', () => {
         expect(entries.find((e) => e.name === 'filter')).toBeUndefined()
     })
 
+    describe('script nonce', () => {
+        const entries: Parameters<typeof createOptimizedAppearScript>[1] = [
+            { name: 'opacity', keyframes: [0, 1], options: { duration: 300, fill: 'both' } }
+        ]
+
+        it('adds the nonce to the script tag', () => {
+            expect(createOptimizedAppearScript('appear-1', entries, 'abc123')).toMatch(
+                /^<script nonce="abc123">/
+            )
+        })
+
+        it('emits no nonce attribute when it is absent or empty', () => {
+            expect(createOptimizedAppearScript('appear-1', entries)).toMatch(/^<script>/)
+            expect(createOptimizedAppearScript('appear-1', entries, '')).toMatch(/^<script>/)
+        })
+
+        it('escapes a nonce that would break out of the attribute', () => {
+            const script = createOptimizedAppearScript('appear-1', entries, '"><img src=x>&')
+
+            expect(script).toMatch(/^<script nonce="&quot;&gt;&lt;img src=x&gt;&amp;">/)
+        })
+    })
+
     it('creates an SSR bootstrap script with the upstream data attribute', () => {
         const script = createOptimizedAppearScript('appear-1', [
             {

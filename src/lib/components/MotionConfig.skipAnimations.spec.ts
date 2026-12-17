@@ -76,8 +76,12 @@ describe('MotionConfig.skipAnimations', () => {
             return value === null ? undefined : JSON.parse(value)
         }
 
-        it('inherits the parent when its own transition is undefined', () => {
-            expect(renderTransition(undefined)).toEqual({ duration: 1, delay: 0.4 })
+        // Upstream's `{ ...parentConfig, ...config }` lets an explicit
+        // `undefined` override the parent (components/MotionConfig/index.tsx:35).
+        // Inheriting an omitted transition is covered in
+        // MotionConfig.inheritance.spec.ts.
+        it('clears the parent when its own transition is an explicit undefined', () => {
+            expect(renderTransition(undefined)).toBeUndefined()
         })
 
         it('resets an inherited transition with an empty object', () => {

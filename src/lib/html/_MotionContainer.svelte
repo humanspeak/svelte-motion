@@ -152,6 +152,7 @@
         optimizedAppearDataAttribute,
         prepareOptimizedAppearHandoff
     } from '$lib/utils/optimizedAppear'
+    import { filterMotionProps, filterProps, shouldForwardProp } from '$lib/utils/filterProps'
     import { getLayoutIdRegistry } from '$lib/utils/layoutId'
     import {
         getLayoutScrollContainerRef,
@@ -1299,10 +1300,20 @@
     // Declared ABOVE the VisualElement creation block: `buildMotionNodeProps()`
     // runs inside that initializer, so a declaration below it would sit in its
     // temporal dead zone.
+    //
+    // `forwardedRest` is `rest` minus what `MotionConfig`'s `isValidProp`
+    // rejects. Upstream filters the raw props before rendering
+    // (`render/dom/use-render.ts:40-45` → `filter-props.ts`), so the validator
+    // sees the names as written (`attrX`, not `x`). With no validator `rest`
+    // passes through untouched.
+    const isValidProp = $derived(motionConfig?.isValidProp)
+    const forwardedRest = $derived<Record<string, unknown>>(
+        isValidProp
+            ? filterProps(rest as Record<string, unknown>, isValidProp)
+            : (rest as Record<string, unknown>)
+    )
     const svgAttrSplit = $derived(
-        isSVGTag(String(tag))
-            ? extractSVGMotionValueAttributes(rest as Record<string, unknown>)
-            : null
+        isSVGTag(String(tag)) ? extractSVGMotionValueAttributes(forwardedRest) : null
     )
     const svgMotionValueAttrs = $derived(svgAttrSplit?.motionValueAttrs ?? {})
 
@@ -1741,7 +1752,7 @@
         optimizedAppearIdForNode = optimizedAppearId
     })
     const optimizedAppearScript = $derived(
-        createOptimizedAppearScript(optimizedAppearId, optimizedAppearEntries)
+        createOptimizedAppearScript(optimizedAppearId, optimizedAppearEntries, motionConfig?.nonce)
     )
     const renderedOptimizedAppearScript = $derived(
         optimizedAppearScript && (typeof window === 'undefined' || !window.MotionIsMounted)
@@ -2012,11 +2023,62 @@
     const renderTag = $derived(isSVGTag(String(tag)) ? resolveSVGTagName(String(tag)) : tag)
 
     const spreadAttrs = $derived<Record<string, unknown>>(
-        svgAttrSplit ? svgAttrSplit.staticAttrs : (rest as Record<string, unknown>)
+        svgAttrSplit ? svgAttrSplit.staticAttrs : forwardedRest
+    )
+
+    // Upstream runs every prop through `MotionConfig`'s `isValidProp`, motion
+    // props included (`filter-props.ts:6-10,41-51`), so a validator that
+    // returns `true` for one renders it as an attribute. Motion props are
+    // destructured out of `rest` here, so they are offered separately. Read
+    // only when a validator is set.
+    const forwardedMotionProps = $derived<Record<string, unknown> | undefined>(
+        isValidProp
+            ? filterMotionProps(
+                  {
+                      variants: variantsProp,
+                      inherit: inheritProp,
+                      custom: customProp,
+                      initial: initialProp,
+                      animate: animateProp,
+                      exit: exitProp,
+                      transition: transitionProp,
+                      transformTemplate: transformTemplateProp,
+                      whileTap: whileTapProp,
+                      whileHover: whileHoverProp,
+                      whileFocus: whileFocusProp,
+                      whileInView: whileInViewProp,
+                      viewport: viewportProp,
+                      whileDrag: whileDragProp,
+                      pinch: pinchProp,
+                      whilePinch: whilePinchProp,
+                      tap: tapProp,
+                      globalTapTarget: globalTapTargetProp,
+                      propagate: propagateProp,
+                      drag: dragProp,
+                      dragConstraints: dragConstraintsProp,
+                      dragElastic: dragElasticProp,
+                      dragMomentum: dragMomentumProp,
+                      dragTransition: dragTransitionProp,
+                      dragDirectionLock: dragDirectionLockProp,
+                      dragPropagation: dragPropagationProp,
+                      dragSnapToOrigin: dragSnapToOriginProp,
+                      dragListener: dragListenerProp,
+                      dragControls: dragControlsProp,
+                      layout: layoutProp,
+                      layoutId: layoutIdProp,
+                      layoutScroll: layoutScrollProp,
+                      layoutRoot: layoutRootProp,
+                      layoutAnchor: layoutAnchorProp,
+                      layoutDependency: layoutDependencyProp
+                  },
+                  isValidProp
+              )
+            : undefined
     )
 
     // Derived attributes to keep both branches in sync (focusability, data flags, style, class)
     const derivedAttrs = $derived<Record<string, unknown>>({
+        ...forwardedMotionProps,
         ...spreadAttrs,
         // Upstream `render/dom/utils/filter-props.ts:32-39` @ v14.14.0: `fx` marks
         // the element for an `<FX>` canvas layer. A truthy value renders an empty
@@ -2062,7 +2124,10 @@
         // static ones as upstream's `{ ...filteredProps, ...visualProps }`.
         ...svgFirstRenderAttrs,
         style: renderedInlineStyle,
-        class: classProp
+        // `class` is an ordinary prop upstream (`className`), so the validator
+        // can keep it off the element. `style` is rendered from the visual
+        // state (`{ ...filteredProps, ...visualProps }`) and cannot be.
+        class: !isValidProp || shouldForwardProp('class', isValidProp) ? classProp : undefined
     })
 
     /**

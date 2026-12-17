@@ -37,6 +37,15 @@
             "id": "motionconfig-transform-page-point",
             "opened": "2026-08-19",
             "resolution": "shipped"
+        },
+        {
+            "announced": false,
+            "closed": "2026-12-17",
+            "gap": "MotionConfig isValidProp and nonce",
+            "how": "branch feat/motion-config-isvalidprop-nonce (unreleased, lands as a 15.0.x patch): isValidProp filters DOM prop forwarding in _MotionContainer; nonce is set on the AnimatePresence mode=\"popLayout\" <style> and on the SSR optimized-appear <script>. The old label \"MotionConfig features / isValidProp\" was stale wording: upstream Motion has no features prop on MotionConfig (feature loading is <LazyMotion features>, already shipped). MotionConfig is now at full public parity with upstream; only the Framer-canvas internal isStatic is left out on purpose.",
+            "id": "motionconfig-is-valid-prop-nonce",
+            "opened": "2026-08-19",
+            "resolution": "shipped"
         }
     ],
     "compare_validation": {
@@ -61,7 +70,7 @@
     "notes": {
         "competitive": "No Svelte rival, gsap or watchlist releases since 12-08.",
         "downloads": "self 6901 (+51%), motion-sv 45200 (+8%, ~6.5x us), namesake 14468 (-15%), animotion 7781 (+104%, now > us), svelte-gestures 48822 (-7%), svelte-inview 30408 (+7%), neodrag 20196 (+3%).",
-        "gaps": "MotionConfig features/isValidProp remains.",
+        "gaps": "No open gaps. MotionConfig isValidProp and nonce closed 2026-12-17 (unreleased branch); MotionConfig at full public parity, isStatic excluded on purpose.",
         "seo": "SEO not enabled in config.",
         "triage": "Inbox clear; 5 dependabot PRs #525-#529 incl. @sveltejs/kit 3.1.1 major (2026-12-13).",
         "upstream": "15.0.2 shipped as npm 15.0.2 (#524); parity current.",
@@ -69,14 +78,7 @@
         "positioning": "motion.dev/docs/svelte official guide (vanilla motion via @attach; first Wayback capture 2026-10-10) -- reported 2026-11-21, do not re-announce unless it changes.",
         "discovery": "2026-12-13 pass: no new entrants (mercury 320/wk, rune-scroller 88/wk, animated-svelte 6/wk). Watch animotion growth for promotion to competitor."
     },
-    "open_gaps": [
-        {
-            "gap": "MotionConfig features / isValidProp",
-            "held_by": "framer-motion (upstream) -- no Svelte rival ships these",
-            "why": "niche escape hatches; transformPagePoint split out and closed 2026-09-25 (v1.2.1). isValidProp replaced @emotion/is-prop-valid in Motion 13.0.0; verified absent from src/lib 2026-09-25",
-            "worth_doing": "low urgency -- no user demand, no competitive pressure"
-        }
-    ],
+    "open_gaps": [],
     "project": "@humanspeak/svelte-motion",
     "run_type": "delta",
     "snapshot": {
