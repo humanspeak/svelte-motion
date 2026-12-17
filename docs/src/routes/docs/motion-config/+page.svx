@@ -1,25 +1,28 @@
 ---
 title: MotionConfig
-description: Component that supplies default transitions, reduced-motion behavior, skipAnimations, and coordinate correction to every descendant motion component.
+description: Component that supplies default transitions, reduced-motion behavior, skipAnimations, coordinate correction, DOM prop filtering, and a CSP nonce to every descendant motion component.
 ---
 
 <script>
   import { getSeoContext } from '#lib/components/contexts/Seo/Seo.context.js'
+  import Example from '#lib/components/general/Example.svelte'
+  import MotionConfigIsValidProp from '#lib/examples/motion-config/demos/IsValidProp.svelte'
+  import MotionConfigNonce from '#lib/examples/motion-config/demos/Nonce.svelte'
 
   const seo = getSeoContext()
   if (seo) {
       seo.title = 'MotionConfig | Docs | Svelte Motion'
-      seo.description = 'Provide transition timing, reducedMotion, skipAnimations, and transformPagePoint coordinate correction to descendant motion components.'
+      seo.description = 'Provide transition timing, reducedMotion, skipAnimations, transformPagePoint, isValidProp prop filtering, and a CSP nonce to descendant motion components.'
       seo.ogTitle = 'MotionConfig'
       seo.ogTagline = 'Transitions, accessibility, animation skipping, and gesture coordinates for a subtree'
-      seo.ogFeatures = ['Default Transitions', 'Reduced Motion', 'Skip Animations', 'Coordinate Correction', 'Nestable']
+      seo.ogFeatures = ['Default Transitions', 'Reduced Motion', 'Skip Animations', 'Prop Filtering', 'CSP Nonce', 'Nestable']
       seo.ogSlug = 'docs-motion-config'
   }
 </script>
 
 # MotionConfig
 
-`<MotionConfig>` supplies default `transition` timing, the `reducedMotion` policy, `skipAnimations`, and `transformPagePoint` coordinate correction to descendant `motion.<tag>` components. Use it at a route root, an interactive subtree, or a single section.
+`<MotionConfig>` supplies default `transition` timing, the `reducedMotion` policy, `skipAnimations`, `transformPagePoint` coordinate correction, `isValidProp` prop filtering, and a CSP `nonce` to descendant `motion.<tag>` components. Use it at a route root, an interactive subtree, or a single section.
 
 ```svelte
 <script lang="ts">
@@ -147,6 +150,64 @@ The callback corrects drag and pan points, offsets, deltas, thresholds, release 
 
 See the full [`transformPagePoint` coordinate contract](/docs/transform-page-point) and [scaled board example](/examples/transform-page-point).
 
+## `isValidProp`
+
+Set `isValidProp` to decide which props reach the DOM element of descendant motion components. It is called with each prop name; return `false` to keep that prop off the element. This is useful when a styling library passes its own props through a motion component.
+
+```svelte
+<script lang="ts">
+    import { MotionConfig, motion, type IsValidProp } from '@humanspeak/svelte-motion'
+
+    const allowed = new Set(['class', 'id', 'type'])
+    const isValidProp: IsValidProp = (key) =>
+        allowed.has(key) || key.startsWith('data-') || key.startsWith('aria-')
+</script>
+
+<MotionConfig {isValidProp}>
+    <!-- Renders <button data-track="cta">; variant never reaches the DOM. -->
+    <motion.button variant="primary" data-track="cta" whileTap={{ scale: 0.94 }} />
+</MotionConfig>
+```
+
+<Example isSmall exampleUrl="/examples/motion-config">
+  <MotionConfigIsValidProp />
+</Example>
+
+- **Event listeners are always forwarded.** Keys starting with `on` are never passed to the validator.
+- **The validator replaces the default rule, motion props included.** Without a validator, motion props such as `layoutId` stay off the element. With one, a motion prop it accepts is rendered as an attribute when its value is a string, number or object. Write the validator as an allowlist, as above, so it returns `false` for motion props and anything else it does not recognize.
+- **`class` can be filtered; `style` cannot.** `style` is rendered from the element's animated values.
+- The prop is reactive: changing the validator updates already-mounted elements.
+
+## `nonce`
+
+Set `nonce` when your site sends a `Content-Security-Policy` header that restricts inline styles or scripts. Motion adds it to the elements it injects:
+
+- the `<style>` that [`AnimatePresence mode="popLayout"`](/docs/animate-presence) uses to lift an exiting element out of the layout, as in Framer Motion;
+- the inline `<script>` a server-rendered motion element emits to start its enter animation before hydration. This script is specific to Svelte Motion.
+
+```svelte
+<script lang="ts">
+    import { AnimatePresence, MotionConfig, motion } from '@humanspeak/svelte-motion'
+
+    // Generated per response on the server and repeated in the CSP header.
+    let { data } = $props()
+</script>
+
+<MotionConfig nonce={data.nonce}>
+    <AnimatePresence mode="popLayout" present={data.open}>
+        {#snippet child()}
+            <motion.div exit={{ opacity: 0 }} />
+        {/snippet}
+    </AnimatePresence>
+</MotionConfig>
+```
+
+<Example isSmall exampleUrl="/examples/motion-config">
+  <MotionConfigNonce />
+</Example>
+
+Without a matching nonce the browser discards the injected style, and the exiting element stays in the layout until it is removed. An empty string sets no `nonce`. Only the `present` + `child` form of `popLayout` injects a style; keyed children exit as a clone positioned with inline styles, which a nonce does not apply to.
+
 ## Nesting
 
 Configs nest. The nearest ancestor wins per prop — and props from outer configs that aren't overridden still apply.
@@ -175,7 +236,7 @@ Because configs inherit from their nearest ancestor, a bare `<MotionConfig>` doe
 </MotionConfig>
 ```
 
-`transformPagePoint` has an additional reset form: omitting it inherits, while explicitly passing `transformPagePoint={undefined}` clears the inherited callback. An explicit identity function also opts a subtree out while making that intent visible.
+Every prop follows the same rule: omitting it inherits, while passing it as an explicit `undefined` clears the inherited value for that subtree. `<MotionConfig skipAnimations={undefined}>` turns animations back on inside a `skipAnimations` parent, and `transformPagePoint={undefined}` drops an inherited callback. An explicit identity function also opts a subtree out of `transformPagePoint` while making that intent visible.
 
 ## Programmatic reads
 
@@ -207,15 +268,17 @@ For per-component decisions that go beyond making transforms instant (e.g. swapp
 | `reducedMotion` | `@public` | Supported | Accepts `'user'`, `'always'`, or `'never'`. |
 | `skipAnimations` | `@public` | Supported | See the [behavioral differences](#behavioral-differences) below. |
 | `transformPagePoint` | Available on MotionConfig | Supported | Corrects drag, pan, measurements, constraints, and release units inside scaled parents. |
-| `nonce` | `@public` | Not supported | Applies a CSP `nonce` to inline styles and is relevant only under a strict Content Security Policy. |
-| `isValidProp` | `@public` | Not supported | Decides whether a prop is forwarded to the DOM; upstream uses it when wrapping motion components in a styling library. |
+| `nonce` | `@public` | Supported | Set on the `popLayout` `<style>`, as upstream, and on the server-rendered enter-animation `<script>`. |
+| `isValidProp` | `@public` | Supported | Decides whether a prop is forwarded to the DOM element. |
 | `isStatic` | Internal; determines whether this is a static context, such as the Framer canvas | Not supported intentionally | A Framer-specific internal with no meaning outside Framer's editor. |
 
-The two unimplemented `@public` props, `nonce` and `isValidProp`, remain real gaps. `isStatic` remains a Framer-canvas internal.
+Every `@public` prop is supported. `isStatic` is a Framer-canvas internal and is the only prop left out.
 
 ### Behavioral differences
 
-- **Nesting matches upstream.** A config inherits from its nearest ancestor and overrides per prop, the same as upstream's `config = { ...parentConfig, ...config }`. A child `transition` replaces the parent's wholesale unless it sets `inherit: true`, which shallow-merges with the parent with child keys winning, matching upstream's `resolveTransition`. A bare `<MotionConfig>` inherits everything; use `transition={{}}` to reset.
+- **Nesting matches upstream.** A config inherits from its nearest ancestor and overrides per prop, the same as upstream's `config = { ...parentConfig, ...config }`. A child `transition` replaces the parent's wholesale unless it sets `inherit: true`, which shallow-merges with the parent with child keys winning, matching upstream's `resolveTransition`. A bare `<MotionConfig>` inherits everything; use `transition={{}}` to reset. A prop passed as an explicit `undefined` clears the inherited value, as upstream's spread does.
+- **`isValidProp` is asked about Svelte prop names.** It receives `class` and `onclick` where React passes `className` and `onClick`.
+- **`nonce` is more reactive than upstream.** React only re-reads `nonce` when another config prop changes. Here the next injected element always uses the current value.
 - **`skipAnimations` is more reactive than upstream.** In React, the value is latched when an element mounts and never re-read, so toggling it at runtime has no effect on already-mounted elements. Here it is reactive: flipping it applies to already-mounted elements, and the next animation they run uses the current setting without a remount. `useAnimate()` reads the current value on every call for the same reason.
 - **In-flight animations are not interrupted (same as upstream).** Flipping `skipAnimations` changes what animations started after the flip do; an animation already running finishes its tween. For a deterministic screenshot, set it before the animation starts rather than mid-flight.
 - **`skipAnimations` does not affect layout/FLIP projection animations or drag momentum (same as upstream).** Those do not route through the value-level animation path the switch controls.

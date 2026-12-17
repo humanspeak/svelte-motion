@@ -1756,6 +1756,22 @@
                 <li>
                     <a
                         class="text-blue-300 hover:underline"
+                        href={resolve('/tests/motion-config-is-valid-prop') + searchParams}
+                    >
+                        MotionConfig.isValidProp
+                    </a>
+                </li>
+                <li>
+                    <a
+                        class="text-blue-300 hover:underline"
+                        href={resolve('/tests/motion-config-nonce') + searchParams}
+                    >
+                        MotionConfig.nonce
+                    </a>
+                </li>
+                <li>
+                    <a
+                        class="text-blue-300 hover:underline"
                         href={resolve('/tests/reactive-style') + searchParams}
                     >
                         styleString (Reactive Styles)

@@ -197,6 +197,7 @@ export type {
     DragControls,
     DragInfo,
     DragTransition,
+    IsValidProp,
     MotionAnimate,
     MotionConfigProps,
     MotionInitial,

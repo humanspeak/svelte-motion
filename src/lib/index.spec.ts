@@ -41,6 +41,7 @@ import {
     type InertiaOptions,
     interpolate,
     inView,
+    type IsValidProp,
     type KeyframeGenerator,
     type KeyframeOptions,
     keyframes,
@@ -141,6 +142,13 @@ describe('public API: index.ts', () => {
         const config: MotionConfigProps = { transformPagePoint }
 
         expect(config.transformPagePoint?.({ x: 10, y: 20 })).toEqual({ x: 20, y: 40 })
+    })
+    it('exports MotionConfig isValidProp and nonce types', () => {
+        const isValidProp: IsValidProp = (key) => key !== 'data-foo'
+        const config: MotionConfigProps = { isValidProp, nonce: 'abc123' }
+
+        expect(config.isValidProp?.('data-foo')).toBe(false)
+        expect(config.nonce).toBe('abc123')
     })
     it('exports motion object with lowercased HTML keys', () => {
         // spot-check some common elements

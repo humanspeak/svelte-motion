@@ -17,6 +17,7 @@
         setPresenceChildContext,
         setPresenceDepth
     } from '$lib/utils/presence'
+    import { getMotionConfig } from '$lib/components/motionConfig.context'
 
     /**
      * Holds its `children` snippet rendered through an exit until every
@@ -49,6 +50,8 @@
     const { present = true, children }: Props = $props()
 
     const animatePresence = getAnimatePresenceContext()
+    // A getter-backed object: `applyPop` reads the current `nonce` off it.
+    const motionConfig = getMotionConfig()
     const presenceDepth = getPresenceDepth()
 
     // Descendants of PresenceChild are no longer at depth 0, so any motion.*
@@ -174,6 +177,8 @@
         // The element's own document, so this works in another window/iframe.
         const doc = element.ownerDocument
         const style = doc.createElement('style')
+        const nonce = motionConfig?.nonce
+        if (nonce) style.nonce = nonce
         const parent = root ?? doc.head
         const insertRule = () => {
             if (style.sheet) style.sheet.insertRule(buildRule())
