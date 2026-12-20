@@ -31,8 +31,7 @@ const shared = {
     ],
     consUs: [
         'Requires Svelte 5 + runes (no Svelte 4 / legacy stores support)',
-        'Newer project — smaller community than the React Framer Motion ecosystem',
-        'transition.staggerChildren orchestrator not yet wired — drive cascades with per-child delay'
+        'Newer project — smaller community than the React Framer Motion ecosystem'
     ]
 }
 
@@ -71,10 +70,9 @@ export const competitors: Competitor[] = [
             { name: 'usePresence / useIsPresent custom exit', us: true, them: true },
             { name: 'Framework', us: 'Svelte 5', them: 'React only' },
             {
-                name: 'staggerChildren orchestrator on parent variants',
-                us: 'Per-child delay pattern',
-                them: true,
-                note: 'Svelte Motion expects you to drive the cascade with a per-child transition.delay; the parent-level orchestrator is not yet wired.'
+                name: 'staggerChildren / delayChildren orchestration on parent variants',
+                us: true,
+                them: true
             },
             {
                 name: 'Reactivity model',
@@ -90,7 +88,6 @@ export const competitors: Competitor[] = [
         prosThem: [
             'The canonical declarative animation library on React — battle-tested at scale',
             'Massive community, plugin ecosystem, and reference content',
-            'Parent-level staggerChildren orchestrator handles cascades automatically',
             'Direct integration with Framer (the design tool) for design → code workflows'
         ],
         consUs: [...shared.consUs],
@@ -138,7 +135,12 @@ export const competitors: Competitor[] = [
                 them: 'inView() helper',
                 note: 'Motion has an imperative inView() helper; Svelte Motion exposes it as a whileInView prop.'
             },
-            { name: 'Drag (constraints / momentum / elastic)', us: true, them: false },
+            {
+                name: 'Drag (constraints / momentum / elastic)',
+                us: 'drag prop + drag()',
+                them: 'drag()',
+                note: 'Since Motion 14.4, drag() makes elements draggable with constraints, momentum, and elastic. Svelte Motion re-exports it and adds the declarative drag prop and whileDrag.'
+            },
             {
                 name: 'Pinch to zoom and rotate',
                 us: 'pinch prop + pinch()',
@@ -191,7 +193,6 @@ export const competitors: Competitor[] = [
         consThem: [
             'No declarative component layer — you wire DOM refs and lifecycle yourself',
             'No AnimatePresence — exit animations require manual unmount delay',
-            'No drag with constraints / momentum / elastic out of the box',
             'Layout animation is imperative — you wrap each DOM change in animateLayout() and tag elements with data-layout attributes',
             'No reactive motion values — you manage subscriptions manually'
         ],
