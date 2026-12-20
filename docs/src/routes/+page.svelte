@@ -144,10 +144,9 @@
     // ── Variants orchestration demo (FIG-004) ────────────────────────
     // svelte-motion propagates the parent's variant state to children
     // (children with `variants={...}` and no explicit `animate` follow
-    // the parent), but the parent's transition.staggerChildren orchestrator
-    // is not honoured — so we drive the cascade with a per-child
-    // `transition.delay = i * staggerMs / 1000`, same pattern the lib's
-    // own VariantsPropagationExample uses.
+    // the parent). This interactive demo drives per-child `transition.delay`
+    // directly so the live stagger-ms slider and direction toggle take
+    // effect without rebuilding the parent variants object.
     type VariantState = 'rest' | 'play'
     let variantState = $state<VariantState>('rest')
     let staggerMs = $state(60)
